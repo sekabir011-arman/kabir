@@ -111,16 +111,39 @@ INSERT IGNORE INTO public_navigation_items
   (menu_key,label_en,label_bn,destination_type,destination_value,display_order,is_active,show_desktop,show_mobile)
 VALUES
   ('home','Home','হোম','section','top',1,1,1,1),
-  ('about_clinic','About the Clinic','ক্লিনিক সম্পর্কে','internal','/clinic',2,1,1,1),
-  ('our_doctors','Our Doctors','আমাদের ডাক্তারবৃন্দ','section','doctors-section',3,1,1,1),
-  ('chambers','Chambers','চেম্বার','section','chamber',4,1,1,1),
-  ('appointments','Appointments','অ্যাপয়েন্টমেন্ট','section','appointments',5,1,1,1),
-  ('patient_education','Patient Education','রোগী শিক্ষা','section','patient-education',6,1,1,1),
-  ('classroom','Classroom','ক্লাসরুম','section','classroom',7,1,1,1),
-  ('contact_emergency','Contact / Emergency','যোগাযোগ / জরুরি','section','contact-emergency',8,1,1,1);
+  ('hero','Hero','প্রধান পরিচিতি','section','hero',2,1,1,1),
+  ('about_clinic','About','ক্লিনিক সম্পর্কে','internal','/clinic',3,1,1,1),
+  ('our_doctors','Doctors','আমাদের ডাক্তারবৃন্দ','section','doctors-section',4,1,1,1),
+  ('chambers','Chambers','চেম্বার','section','chamber',5,1,1,1),
+  ('appointments','Appointments','অ্যাপয়েন্টমেন্ট','section','appointments',6,1,1,1),
+  ('patient_education','Patient Education','রোগী শিক্ষা','section','patient-education',7,1,1,1),
+  ('classroom','Classroom','ক্লাসরুম','section','classroom',8,1,1,1),
+  ('testimonials','Reviews','রিভিউ','section','testimonials',9,1,1,1),
+  ('faqs','FAQs','প্রশ্নোত্তর','section','faqs',10,1,1,1),
+  ('cv','CV','জীবনবৃত্তান্ত','section','cv',11,1,1,1),
+  ('contact_emergency','Contact','যোগাযোগ','section','contact-emergency',12,1,1,1);
+
+UPDATE public_navigation_items
+SET display_order = CASE menu_key
+  WHEN 'home' THEN 1 WHEN 'hero' THEN 2 WHEN 'about_clinic' THEN 3
+  WHEN 'our_doctors' THEN 4 WHEN 'chambers' THEN 5 WHEN 'appointments' THEN 6
+  WHEN 'patient_education' THEN 7 WHEN 'classroom' THEN 8 WHEN 'testimonials' THEN 9
+  WHEN 'faqs' THEN 10 WHEN 'cv' THEN 11 WHEN 'contact_emergency' THEN 12
+  ELSE display_order END,
+  label_en = CASE menu_key WHEN 'about_clinic' THEN 'About' WHEN 'our_doctors' THEN 'Doctors' ELSE label_en END
+WHERE menu_key IN ('home','hero','about_clinic','our_doctors','chambers','appointments',
+                   'patient_education','classroom','testimonials','faqs','cv','contact_emergency');
 
 INSERT IGNORE INTO public_navigation_settings (setting_key,setting_value) VALUES
  ('appointment_enabled','1'),('appointment_label_en','Book Appointment'),('appointment_label_bn','অ্যাপয়েন্টমেন্ট নিন'),('appointment_url','#appointments'),
  ('emergency_enabled','1'),('emergency_label_en','Emergency'),('emergency_label_bn','জরুরি'),('emergency_phone',''),('emergency_whatsapp',''),
  ('staff_login_enabled','1'),('staff_login_label_en','Staff Login'),('staff_login_label_bn','স্টাফ লগইন'),('staff_login_url','/login'),
- ('admin_login_enabled','0'),('admin_login_label_en','Admin Login'),('admin_login_label_bn','অ্যাডমিন লগইন'),('admin_login_url','/login?portal=admin');
+ ('admin_login_enabled','1'),('admin_login_label_en','Admin Login'),('admin_login_label_bn','অ্যাডমিন লগইন'),('admin_login_url','/login?portal=admin');
+
+UPDATE public_navigation_settings
+SET setting_value='1'
+WHERE setting_key IN ('staff_login_enabled','admin_login_enabled');
+
+UPDATE public_navigation_draft_settings
+SET setting_value='1'
+WHERE setting_key IN ('staff_login_enabled','admin_login_enabled');

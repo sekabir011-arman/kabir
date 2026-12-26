@@ -3222,7 +3222,7 @@ export default function App() {
           <AppRoot />
         </AdminAuthProvider>
       </EmailAuthProvider>
-      <LanguageSelector />
+      <LanguageSelector hideOnHomepage />
     </LanguageProvider>
   );
 }

@@ -9,13 +9,17 @@ function publicNavigationAdmin(): array {
 function publicNavigationDefaults(): array {
     return [
         ['home','Home','হোম','section','top',1,1,1,1],
-        ['about_clinic','About the Clinic','ক্লিনিক সম্পর্কে','internal','/clinic',2,1,1,1],
-        ['our_doctors','Our Doctors','আমাদের ডাক্তারবৃন্দ','section','doctors-section',3,1,1,1],
-        ['chambers','Chambers','চেম্বার','section','chamber',4,1,1,1],
-        ['appointments','Appointments','অ্যাপয়েন্টমেন্ট','section','appointments',5,1,1,1],
-        ['patient_education','Patient Education','রোগী শিক্ষা','section','patient-education',6,1,1,1],
-        ['classroom','Classroom','ক্লাসরুম','section','classroom',7,1,1,1],
-        ['contact_emergency','Contact / Emergency','যোগাযোগ / জরুরি','section','contact-emergency',8,1,1,1],
+        ['hero','Hero','প্রধান পরিচিতি','section','hero',2,1,1,1],
+        ['about_clinic','About','ক্লিনিক সম্পর্কে','internal','/clinic',3,1,1,1],
+        ['our_doctors','Doctors','আমাদের ডাক্তারবৃন্দ','section','doctors-section',4,1,1,1],
+        ['chambers','Chambers','চেম্বার', 'section','chamber',5,1,1,1],
+        ['appointments','Appointments','অ্যাপয়েন্টমেন্ট','section','appointments',6,1,1,1],
+        ['patient_education','Patient Education','রোগী শিক্ষা','section','patient-education',7,1,1,1],
+        ['classroom','Classroom','ক্লাসরুম','section','classroom',8,1,1,1],
+        ['testimonials','Reviews','রিভিউ','section','testimonials',9,1,1,1],
+        ['faqs','FAQs','প্রশ্নোত্তর','section','faqs',10,1,1,1],
+        ['cv','CV','জীবনবৃত্তান্ত','section','cv',11,1,1,1],
+        ['contact_emergency','Contact','যোগাযোগ','section','contact-emergency',12,1,1,1],
     ];
 }
 
@@ -34,7 +38,7 @@ function publicNavigationSettingsDefaults(): array {
         'staff_login_label_en' => 'Staff Login',
         'staff_login_label_bn' => 'স্টাফ লগইন',
         'staff_login_url' => '/login',
-        'admin_login_enabled' => '0',
+        'admin_login_enabled' => '1',
         'admin_login_label_en' => 'Admin Login',
         'admin_login_label_bn' => 'অ্যাডমিন লগইন',
         'admin_login_url' => '/login?portal=admin',
@@ -128,6 +132,7 @@ function validatePublicNavigationDestination(string $type, string $value): void 
     if ($value === '') errorResponse('Destination value is required.', 422);
     if ($type === 'section') {
         $allowed = ['top','doctors-section','chamber','appointments','patient-education','classroom','contact-emergency','home','faqs','cv'];
+        $allowed = array_merge($allowed, ['hero', 'testimonials']);
         if (!preg_match('/^[a-zA-Z][a-zA-Z0-9_-]*$/', $value) || !in_array($value, $allowed, true)) {
             errorResponse('Unknown homepage section destination: ' . $value, 422);
         }

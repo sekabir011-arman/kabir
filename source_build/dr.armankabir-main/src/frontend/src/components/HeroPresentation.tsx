@@ -269,6 +269,7 @@ export default function HeroPresentation({
 
 	return (
 		<section
+			id="hero"
 			className={`relative isolate overflow-hidden bg-[radial-gradient(circle_at_82%_18%,rgba(153,246,228,.38),transparent_30%),linear-gradient(135deg,#ffffff_0%,#f0fdfa_48%,#ecfeff_100%)] ${className}`}
 			data-ocid={preview ? "hero.preview" : "landing.hero.section"}
 			data-no-translate="true"

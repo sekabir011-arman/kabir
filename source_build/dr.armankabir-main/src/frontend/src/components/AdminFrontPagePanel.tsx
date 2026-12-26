@@ -1313,7 +1313,7 @@ export default function AdminFrontPagePanel(props: Props) {
           </output>
 
           <Tabs value={activeTab} onValueChange={(value) => void changeTab(value)} className="space-y-4">
-            <TabsList className="grid grid-cols-2 w-full">
+            <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-6">
               {canManageHero && (
                 <TabsTrigger value="hero" data-ocid="admin_panel.hero.tab">
                   Hero
@@ -1325,8 +1325,6 @@ export default function AdminFrontPagePanel(props: Props) {
               >
                 Emergency
               </TabsTrigger>
-            </TabsList>
-            <TabsList className="grid grid-cols-4 w-full mt-1">
               <TabsTrigger
                 value="testimonials"
                 data-ocid="admin_panel.testimonials.tab"

@@ -19,6 +19,7 @@ $envConfig = [];
 // 1. Check OS environment variables first (set via cPanel or actual env)
 $envVars = [
     'DB_HOST',
+    'DB_PORT',
     'DB_NAME',
     'DB_USER',
     'DB_PASS',
@@ -81,6 +82,7 @@ ini_set('error_log', __DIR__ . '/../logs/php-error.log');
 
 // ─── Database Configuration ────────────────────────────────────────────────
 if (!defined('DB_HOST')) define('DB_HOST', cfg('DB_HOST', 'localhost'));
+if (!defined('DB_PORT')) define('DB_PORT', (int) cfg('DB_PORT', 3306));
 if (!defined('DB_NAME')) define('DB_NAME', cfg('DB_NAME', ''));
 if (!defined('DB_USER')) define('DB_USER', cfg('DB_USER', ''));
 if (!defined('DB_PASS')) define('DB_PASS', cfg('DB_PASS', ''));

@@ -188,7 +188,7 @@ export default function AdminDashboard() {
 
   return (
     <div
-      className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6"
+      className="mx-auto w-full max-w-6xl min-w-0 px-3 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-6"
       data-ocid="admin.dashboard"
     >
       {/* Header */}
@@ -214,7 +214,7 @@ export default function AdminDashboard() {
       </div>
 
       {/* System stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="rounded-xl shadow-sm overflow-hidden">
           <div className="bg-gradient-to-r from-blue-600 to-indigo-700 p-4 flex items-center justify-between">
             <p className="text-3xl font-bold text-white leading-none">
@@ -256,7 +256,7 @@ export default function AdminDashboard() {
         </div>
         <div className="rounded-xl shadow-sm overflow-hidden">
           <div className="bg-gradient-to-r from-violet-500 to-purple-600 p-4 flex items-center justify-between">
-            <p className="text-lg font-bold text-white leading-none truncate max-w-[100px]">
+            <p className="text-base sm:text-lg font-bold text-white leading-tight break-words text-right">
               {syncStatus}
             </p>
             <Database className="w-6 h-6 text-white opacity-80 shrink-0" />
@@ -273,7 +273,7 @@ export default function AdminDashboard() {
         {/* Staff approvals */}
         <Card className={pendingStaff.length > 0 ? "border-amber-200" : ""}>
           <CardHeader className="pb-3 pt-4 px-5">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <UserCheck className="w-4 h-4 text-amber-600" />
               <h2 className="font-semibold text-foreground text-sm">
                 Staff / Doctor Approvals
@@ -313,7 +313,7 @@ export default function AdminDashboard() {
                         {new Date(acc.createdAt).toLocaleDateString()}
                       </p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Select
                         value={approvalRoles[acc.id] ?? acc.role ?? "doctor"}
                         onValueChange={(v) =>
@@ -324,7 +324,7 @@ export default function AdminDashboard() {
                         }
                       >
                         <SelectTrigger
-                          className="h-7 text-xs flex-1"
+                          className="h-7 min-w-[140px] flex-1 basis-full sm:basis-auto text-xs"
                           data-ocid="admin.role.select"
                         >
                           <SelectValue />
@@ -396,7 +396,7 @@ export default function AdminDashboard() {
                 {pendingPatients.map((acc) => (
                   <div
                     key={acc.id}
-                    className="bg-teal-50 border border-teal-200 rounded-xl p-3 flex items-center justify-between gap-3"
+                    className="bg-teal-50 border border-teal-200 rounded-xl p-3 flex flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center"
                     data-ocid={`admin.patient_item.${acc.id}`}
                   >
                     <div className="min-w-0">
@@ -412,7 +412,7 @@ export default function AdminDashboard() {
                         </p>
                       )}
                     </div>
-                    <div className="flex gap-2 shrink-0">
+                    <div className="flex flex-wrap gap-2 shrink-0">
                       <Button
                         size="sm"
                         variant="outline"
@@ -443,7 +443,7 @@ export default function AdminDashboard() {
       {/* Audit log */}
       <Card>
         <CardHeader className="pb-3 pt-4 px-5">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <ShieldAlert className="w-4 h-4 text-purple-600" />
             <h2 className="font-semibold text-foreground text-sm">
               Recent Audit Log

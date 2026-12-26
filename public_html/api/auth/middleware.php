@@ -782,9 +782,10 @@ function createPatientSession(int $patientLoginId): string {
         INSERT INTO patient_sessions
             (patient_login_id, token, token_hash, ip_address, user_agent, expires_at)
         VALUES
-            (:account_id, :token_hash, :token_hash, :ip_address, :user_agent, :expires_at)
+            (:account_id, :token, :token_hash, :ip_address, :user_agent, :expires_at)
     ')->execute([
         ':account_id' => $patientLoginId,
+        ':token' => $token,
         ':token_hash' => $tokenHash,
         ':ip_address' => $_SERVER['REMOTE_ADDR'] ?? null,
         ':user_agent' => $_SERVER['HTTP_USER_AGENT'] ?? null,

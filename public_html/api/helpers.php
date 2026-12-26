@@ -549,6 +549,16 @@ function logAudit(
     ?string $actorType = null,
     ?int $actorId = null
 ): void {
+        $action = match (strtolower($action)) {
+            'login', 'admin_login', 'patient_login', 'student_login', 'staff_login' => 'login',
+            'logout', 'admin_logout', 'patient_logout', 'student_logout' => 'logout',
+            'create', 'register', 'signup' => 'create',
+            'update', 'edit', 'approve', 'reject', 'assign', 'reassign' => 'update',
+            'delete', 'permanent_delete', 'archive' => 'delete',
+            'export' => 'export',
+            'print' => 'print',
+            default => 'read',
+        };
         $db = Database::getInstance();
         // Use null for unauthenticated actions — FK is ON DELETE SET NULL
         // Verify user_id exists in users table to prevent FK violations

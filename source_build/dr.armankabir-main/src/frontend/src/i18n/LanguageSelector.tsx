@@ -1,15 +1,27 @@
 import { type Language, useLanguage } from "./LanguageProvider";
 
-export default function LanguageSelector() {
+interface LanguageSelectorProps {
+  inline?: boolean;
+  hideOnHomepage?: boolean;
+}
+
+export default function LanguageSelector({
+  inline = false,
+  hideOnHomepage = false,
+}: LanguageSelectorProps) {
   const { language, setLanguage } = useLanguage();
+  const pathname = typeof window === "undefined" ? "" : window.location.pathname;
+  const isHomepage = pathname === "/" || pathname === "/Appointments";
 
   const selectLanguage = (nextLanguage: Language) => {
     setLanguage(nextLanguage);
   };
 
+  if (hideOnHomepage && isHomepage) return null;
+
   return (
     <nav
-      className="fixed right-3 top-3 z-[100] inline-flex items-center gap-1 rounded-full border border-border bg-background/95 p-1 text-sm shadow-lg backdrop-blur"
+      className={`${inline ? "inline-flex" : "fixed right-3 top-3 z-[100] inline-flex shadow-lg"} items-center gap-1 rounded-full border border-border bg-background/95 p-1 text-sm backdrop-blur`}
       aria-label="Language"
     >
       <button

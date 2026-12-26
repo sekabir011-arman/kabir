@@ -27,47 +27,48 @@ CREATE TABLE IF NOT EXISTS demo_seed_runs (
   KEY ix_demo_seed_runs_status_time (status, started_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP PROCEDURE IF EXISTS add_demo_column;
-DELIMITER //
-CREATE PROCEDURE add_demo_column(IN table_name_in VARCHAR(128))
-BEGIN
-  SET @sql = (
-    SELECT IF(
-      NOT EXISTS (
-        SELECT 1 FROM information_schema.TABLES
-        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = table_name_in
-      ),
-      'SELECT 1',
-      IF(
-      EXISTS (
-        SELECT 1 FROM information_schema.COLUMNS
-        WHERE TABLE_SCHEMA = DATABASE()
-          AND TABLE_NAME = table_name_in
-          AND COLUMN_NAME = 'is_demo'
-      ),
-      'SELECT 1',
-      CONCAT('ALTER TABLE `', table_name_in, '` ADD COLUMN is_demo TINYINT(1) NOT NULL DEFAULT 0')
-      )
-    )
-  );
-  PREPARE statement FROM @sql;
-  EXECUTE statement;
-  DEALLOCATE PREPARE statement;
-END//
-DELIMITER ;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_demo TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS requested_category VARCHAR(64) NULL AFTER role;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS actual_role VARCHAR(64) NULL AFTER requested_category;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS approval_status VARCHAR(32) NOT NULL DEFAULT 'approved' AFTER registration_status;
+ALTER TABLE admin_accounts ADD COLUMN IF NOT EXISTS is_demo TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE patients ADD COLUMN IF NOT EXISTS is_demo TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE patient_login ADD COLUMN IF NOT EXISTS is_demo TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE doctor_profiles ADD COLUMN IF NOT EXISTS is_demo TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE doctor_chambers ADD COLUMN IF NOT EXISTS is_demo TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE staff_profiles ADD COLUMN IF NOT EXISTS is_demo TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE appointments ADD COLUMN IF NOT EXISTS is_demo TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE classroom_courses ADD COLUMN IF NOT EXISTS is_demo TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE learning_videos ADD COLUMN IF NOT EXISTS is_demo TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE testimonials ADD COLUMN IF NOT EXISTS is_demo TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS is_demo TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS is_demo TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS is_demo TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE classroom_students ADD COLUMN IF NOT EXISTS is_demo TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS token_hash CHAR(64) NULL AFTER token;
+ALTER TABLE patient_sessions ADD COLUMN IF NOT EXISTS token_hash CHAR(64) NULL AFTER token;
 
-CALL add_demo_column('users');
-CALL add_demo_column('admin_accounts');
-CALL add_demo_column('patients');
-CALL add_demo_column('patient_login');
-CALL add_demo_column('doctor_profiles');
-CALL add_demo_column('doctor_chambers');
-CALL add_demo_column('staff_profiles');
-CALL add_demo_column('appointments');
-CALL add_demo_column('classroom_courses');
-CALL add_demo_column('learning_videos');
-CALL add_demo_column('testimonials');
-CALL add_demo_column('invoices');
-CALL add_demo_column('payments');
-CALL add_demo_column('notifications');
-DROP PROCEDURE IF EXISTS add_demo_column;
+-- Minimum classroom columns required by the demo seeder.
+ALTER TABLE classroom_students
+  ADD COLUMN IF NOT EXISTS requested_doctor_profile_id BIGINT UNSIGNED NULL AFTER student_id,
+  ADD COLUMN IF NOT EXISTS account_approved_by BIGINT UNSIGNED NULL AFTER status,
+  ADD COLUMN IF NOT EXISTS account_approved_at DATETIME NULL AFTER account_approved_by,
+  ADD COLUMN IF NOT EXISTS account_rejection_reason TEXT NULL AFTER account_approved_at,
+  ADD COLUMN IF NOT EXISTS account_suspension_reason TEXT NULL AFTER account_rejection_reason;
+
+CREATE TABLE IF NOT EXISTS classroom_enrollment_requests (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  student_id BIGINT UNSIGNED NOT NULL,
+  doctor_profile_id BIGINT UNSIGNED NOT NULL,
+  status ENUM('pending','approved','rejected','revoked','suspended') NOT NULL DEFAULT 'pending',
+  requested_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  decided_by_user_id BIGINT UNSIGNED NULL,
+  decided_at DATETIME NULL,
+  decision_reason TEXT NULL,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  is_demo TINYINT(1) NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_demo_enrollment_student_doctor (student_id, doctor_profile_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

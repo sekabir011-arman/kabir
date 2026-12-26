@@ -68,15 +68,32 @@ export default function PublicNavigationManagementPage() {
 
       <Card><CardHeader><CardTitle>Menu items</CardTitle></CardHeader><CardContent className="space-y-3">
         {items.map((item,index)=>(
-          <div key={item.temp_id ?? item.id ?? item.menu_key} draggable onDragStart={()=>setDragIndex(index)} onDragOver={(event)=>event.preventDefault()} onDrop={()=>dropAt(index)} className="grid cursor-move gap-3 rounded-lg border p-3 lg:grid-cols-[90px_minmax(150px,1fr)_minmax(150px,1fr)_130px_180px_90px_90px_80px] lg:items-end">
-            <div><Label>Key</Label><Input value={item.menu_key} onChange={(e)=>update(item.temp_id ?? `db-${item.id}`,{menu_key:e.target.value})}/></div>
-            <div><Label>English</Label><Input value={item.label_en} onChange={(e)=>update(item.temp_id ?? `db-${item.id}`,{label_en:e.target.value})}/></div>
-            <div><Label>Bangla</Label><Input value={item.label_bn} onChange={(e)=>update(item.temp_id ?? `db-${item.id}`,{label_bn:e.target.value})}/></div>
-            <div><Label>Type</Label><select className="h-10 w-full rounded-md border px-2" value={item.destination_type} onChange={(e)=>update(item.temp_id ?? `db-${item.id}`,{destination_type:e.target.value as PublicNavigationItem["destination_type"]})}><option value="section">Section</option><option value="internal">Internal route</option><option value="external">External URL</option></select></div>
-            <div><Label>Destination</Label><Input value={item.destination_value} onChange={(e)=>update(item.temp_id ?? `db-${item.id}`,{destination_value:e.target.value})}/></div>
-            <div className="space-y-1"><Label>Active</Label><Switch checked={Boolean(Number(item.is_active))} onCheckedChange={(checked)=>update(item.temp_id ?? `db-${item.id}`,{is_active:checked?1:0})}/></div>
-            <div className="space-y-1"><Label>Desktop</Label><Switch checked={Boolean(Number(item.show_desktop))} onCheckedChange={(checked)=>update(item.temp_id ?? `db-${item.id}`,{show_desktop:checked?1:0})}/></div>
-            <div className="space-y-1"><Label>Mobile</Label><Switch checked={Boolean(Number(item.show_mobile))} onCheckedChange={(checked)=>update(item.temp_id ?? `db-${item.id}`,{show_mobile:checked?1:0})}/><div className="flex gap-1"><Button size="sm" variant="outline" disabled={index===0} onClick={()=>move(index,-1)}>↑</Button><Button size="sm" variant="outline" disabled={index===items.length-1} onClick={()=>move(index,1)}>↓</Button><Button size="sm" variant="destructive" onClick={()=>void remove(item)}>×</Button></div></div>
+          <div key={item.temp_id ?? item.id ?? item.menu_key} draggable onDragStart={()=>setDragIndex(index)} onDragOver={(event)=>event.preventDefault()} onDrop={()=>dropAt(index)} className="rounded-xl border bg-card p-4">
+            <div className="grid gap-4 xl:grid-cols-[minmax(180px,1fr)_minmax(180px,1fr)_minmax(180px,1fr)_220px] xl:items-start">
+              <div className="space-y-2">
+                <div><Label>Menu title (English)</Label><Input className="mt-1" value={item.label_en} onChange={(e)=>update(item.temp_id ?? `db-${item.id}`,{label_en:e.target.value})}/></div>
+                <p className="text-xs leading-5 text-muted-foreground">Description: English navigation label shown in the public menu.</p>
+              </div>
+              <div className="space-y-2">
+                <div><Label>Menu title (Bangla)</Label><Input className="mt-1" value={item.label_bn} onChange={(e)=>update(item.temp_id ?? `db-${item.id}`,{label_bn:e.target.value})}/></div>
+                <p className="text-xs leading-5 text-muted-foreground">Description: Bangla navigation label shown when Bangla is active.</p>
+              </div>
+              <div className="space-y-3">
+                <div><Label>Menu key</Label><Input className="mt-1" value={item.menu_key} onChange={(e)=>update(item.temp_id ?? `db-${item.id}`,{menu_key:e.target.value})}/></div>
+                <div><Label>Destination type</Label><select className="mt-1 h-10 w-full rounded-md border bg-background px-2 text-sm" value={item.destination_type} onChange={(e)=>update(item.temp_id ?? `db-${item.id}`,{destination_type:e.target.value as PublicNavigationItem["destination_type"]})}><option value="section">Section</option><option value="internal">Internal route</option><option value="external">External URL</option></select></div>
+                <div><Label>Route or destination</Label><Input className="mt-1" value={item.destination_value} onChange={(e)=>update(item.temp_id ?? `db-${item.id}`,{destination_value:e.target.value})}/></div>
+              </div>
+              <div className="space-y-3 rounded-lg border bg-muted/30 p-3">
+                <div className="flex items-center justify-between gap-3"><Label>Active</Label><Switch checked={Boolean(Number(item.is_active))} onCheckedChange={(checked)=>update(item.temp_id ?? `db-${item.id}`,{is_active:checked?1:0})}/></div>
+                <div className="flex items-center justify-between gap-3"><Label>Desktop</Label><Switch checked={Boolean(Number(item.show_desktop))} onCheckedChange={(checked)=>update(item.temp_id ?? `db-${item.id}`,{show_desktop:checked?1:0})}/></div>
+                <div className="flex items-center justify-between gap-3"><Label>Mobile</Label><Switch checked={Boolean(Number(item.show_mobile))} onCheckedChange={(checked)=>update(item.temp_id ?? `db-${item.id}`,{show_mobile:checked?1:0})}/></div>
+                <div className="flex flex-wrap justify-end gap-1 border-t pt-3">
+                  <Button size="sm" variant="outline" disabled={index===0} onClick={()=>move(index,-1)} aria-label={`Move ${item.label_en} up`}>Up</Button>
+                  <Button size="sm" variant="outline" disabled={index===items.length-1} onClick={()=>move(index,1)} aria-label={`Move ${item.label_en} down`}>Down</Button>
+                  <Button size="sm" variant="destructive" onClick={()=>void remove(item)} aria-label={`Delete ${item.label_en}`}>Delete</Button>
+                </div>
+              </div>
+            </div>
           </div>
         ))}
         <Button variant="outline" onClick={add}>Add menu item</Button>

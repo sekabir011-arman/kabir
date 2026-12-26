@@ -162,8 +162,9 @@ function insertAdmin(PDO $db, array &$existingPasswords, array $spec): array {
         $id = (int) $db->lastInsertId();
         $updated = false;
     }
-    $role = $db->prepare('SELECT id FROM admin_roles WHERE slug="admin" LIMIT 1');
-    $role->execute();
+    $roleSlug = $spec['role_slug'] ?? 'admin';
+    $role = $db->prepare('SELECT id FROM admin_roles WHERE slug=:slug LIMIT 1');
+    $role->execute([':slug'=>$roleSlug]);
     $roleId = $role->fetchColumn();
     if ($roleId) {
         $db->prepare(
@@ -191,10 +192,14 @@ function seed(PDO $db): array {
         $admins = [
             ['user_id' => 'DEMO-ADMIN-01', 'name' => 'Demo Administrator One', 'email' => 'demo.admin01@example.invalid'],
             ['user_id' => 'DEMO-ADMIN-02', 'name' => 'Demo Administrator Two', 'email' => 'demo.admin02@example.invalid'],
+            ['user_id' => 'DEMO-CONTENT-ADMIN-01', 'name' => 'Demo Content Admin One', 'email' => 'demo.contentadmin01@example.invalid', 'role_slug' => 'content_admin'],
+            ['user_id' => 'DEMO-CONTENT-ADMIN-02', 'name' => 'Demo Content Admin Two', 'email' => 'demo.contentadmin02@example.invalid', 'role_slug' => 'content_admin'],
         ];
         foreach ($admins as $spec) {
             $result = insertAdmin($db, $existingPasswords, $spec);
-            $result['role'] = 'Administrator';
+            $result['role'] = ($spec['role_slug'] ?? 'admin') === 'content_admin'
+                ? 'Content Administrator'
+                : 'Administrator';
             $accounts[] = $result + $spec;
             $created += $result['updated'] ? 0 : 1;
             $updated += $result['updated'] ? 1 : 0;
@@ -310,12 +315,37 @@ function seed(PDO $db): array {
             $accounts[] = ['user_id'=>$register,'role'=>'Patient','name'=>"Demo Patient {$n}",'phone'=>$phone,'password'=>$password,'email'=>null,'updated'=>false];
         }
 
-        $staffSpecs = [
-            ['user_id'=>'DEMO-NURSE-01','email'=>'demo.nurse01@example.invalid','name'=>'Demo Nurse One','role'=>'nurse','category'=>'Nurse','phone'=>'8801700003001','department'=>'Inpatient Nursing'],
-            ['user_id'=>'DEMO-NURSE-02','email'=>'demo.nurse02@example.invalid','name'=>'Demo Nurse Two','role'=>'nurse','category'=>'Nurse','phone'=>'8801700003002','department'=>'Inpatient Nursing'],
-            ['user_id'=>'DEMO-ACCOUNTANT-01','email'=>'demo.accountant01@example.invalid','name'=>'Demo Accountant One','role'=>'accountant','category'=>'Accountant','phone'=>'8801700004001','department'=>'Finance'],
-            ['user_id'=>'DEMO-ACCOUNTANT-02','email'=>'demo.accountant02@example.invalid','name'=>'Demo Accountant Two','role'=>'accountant','category'=>'Accountant','phone'=>'8801700004002','department'=>'Finance'],
+        $staffRoleMatrix = [
+            'nurse' => ['Nurse','Inpatient Nursing'],
+            'accountant' => ['Accountant','Finance'],
+            'registrar' => ['Registrar','Clinical Administration'],
+            'assistant_registrar' => ['Assistant Registrar','Clinical Administration'],
+            'staff' => ['Staff','Reception'],
+            'reception' => ['Reception','Front Desk'],
+            'medical_officer' => ['Medical Officer','Clinical Care'],
+            'intern_doctor' => ['Intern Doctor','Clinical Training'],
+            'consultant_doctor' => ['Consultant Doctor','Consultant Services'],
+            'assistant_professor' => ['Assistant Professor','Medical Education'],
+            'associate_professor' => ['Associate Professor','Medical Education'],
+            'professor' => ['Professor','Medical Education'],
         ];
+        $staffSpecs = [];
+        $phoneSequence = 3001;
+        foreach ($staffRoleMatrix as $role => [$category,$department]) {
+            for ($n = 1; $n <= 2; $n++) {
+                $roleCode = strtoupper(str_replace('_','-', $role));
+                $staffSpecs[] = [
+                    'user_id'=>"DEMO-{$roleCode}-0{$n}",
+                    'email'=>"demo." . str_replace('_','.', $role) . "0{$n}@example.invalid",
+                    'name'=>"Demo {$category} {$n}",
+                    'role'=>$role,
+                    'category'=>$category,
+                    'phone'=>'880170000' . $phoneSequence,
+                    'department'=>$department,
+                ];
+                $phoneSequence++;
+            }
+        }
         $staffUsers = [];
         foreach ($staffSpecs as $spec) {
             $result = insertUser($db, $existingPasswords, $spec);
@@ -375,6 +405,85 @@ function seed(PDO $db): array {
             markDemo($db, 'classroom_courses', $courseId, 'classroom:' . $n);
         }
 
+        // Two classroom students, assigned and approved for the demo doctors.
+        if (tableExists($db, 'classroom_students') && tableExists($db, 'classroom_enrollment_requests')) {
+            $profileIds = [];
+            $profileRows = $db->query("SELECT id FROM doctor_profiles WHERE is_demo=1 ORDER BY id LIMIT 2");
+            foreach ($profileRows as $row) $profileIds[] = (int) $row['id'];
+            for ($n = 1; $n <= 2; $n++) {
+                $email = "demo.student{$n}@example.invalid";
+                $studentId = "DEMO-STUDENT-0{$n}";
+                $password = demoPassword($existingPasswords, $studentId);
+                $hash = password_hash($password, PASSWORD_BCRYPT);
+                $profileId = (int) $profileIds[$n - 1];
+
+                $studentFind = $db->prepare(
+                    'SELECT id,is_demo FROM users WHERE email=:email LIMIT 1'
+                );
+                $studentFind->execute([':email'=>$email]);
+                $studentUser = $studentFind->fetch(PDO::FETCH_ASSOC);
+                if ($studentUser) {
+                    if (!(int) ($studentUser['is_demo'] ?? 0)) throw new RuntimeException("Refusing to overwrite a real student account: $email");
+                    $studentUserId = (int) $studentUser['id'];
+                    $db->prepare(
+                        'UPDATE users SET password_hash=:password_hash,full_name=:name,role="student",actual_role="student",
+                         is_active=1,registration_status="approved",approval_status="approved",email_verified_at=COALESCE(email_verified_at,NOW()),
+                         is_demo=1,updated_at=NOW() WHERE id=:id'
+                    )->execute([':password_hash'=>$hash,':name'=>"Demo Student {$n}",':id'=>$studentUserId]);
+                } else {
+                    $db->prepare(
+                        'INSERT INTO users (email,password_hash,full_name,role,actual_role,is_active,registration_status,approval_status,email_verified_at,is_demo)
+                         VALUES (:email,:password_hash,:name,"student","student",1,"approved","approved",NOW(),1)'
+                    )->execute([':email'=>$email,':password_hash'=>$hash,':name'=>"Demo Student {$n}"]);
+                    $studentUserId = (int) $db->lastInsertId();
+                    $created++;
+                }
+                markDemo($db, 'users', $studentUserId, 'student-user:' . $n);
+
+                $studentFind = $db->prepare(
+                    'SELECT id,is_demo FROM classroom_students WHERE user_id=:user_id LIMIT 1'
+                );
+                $studentFind->execute([':user_id'=>$studentUserId]);
+                $student = $studentFind->fetch(PDO::FETCH_ASSOC);
+                if ($student) {
+                    if (!(int) ($student['is_demo'] ?? 0)) throw new RuntimeException('Refusing to overwrite a real classroom student.');
+                    $studentProfileId = (int) $student['id'];
+                    $db->prepare(
+                        'UPDATE classroom_students SET student_id=:student_id,full_name=:name,email=:email,
+                         requested_doctor_profile_id=:profile_id,status="approved",is_demo=1,approval_date=NOW(),
+                         account_approved_at=NOW(),updated_at=NOW() WHERE id=:id'
+                    )->execute([':student_id'=>$studentId,':name'=>"Demo Student {$n}",':email'=>$email,
+                                ':profile_id'=>$profileId,':id'=>$studentProfileId]);
+                } else {
+                    $db->prepare(
+                        'INSERT INTO classroom_students (user_id,student_id,requested_doctor_profile_id,full_name,email,status,is_demo,approval_date,account_approved_at)
+                         VALUES (:user_id,:student_id,:profile_id,:name,:email,"approved",1,NOW(),NOW())'
+                    )->execute([':user_id'=>$studentUserId,':student_id'=>$studentId,':profile_id'=>$profileId,
+                                ':name'=>"Demo Student {$n}",':email'=>$email]);
+                    $studentProfileId = (int) $db->lastInsertId();
+                    $created++;
+                }
+                markDemo($db, 'classroom_students', $studentProfileId, 'classroom-student:' . $n);
+
+                $db->prepare(
+                    "INSERT INTO classroom_enrollment_requests
+                     (student_id,doctor_profile_id,status,is_active,requested_at,decided_at)
+                     VALUES (:student_id,:profile_id,'approved',1,NOW(),NOW())
+                     ON DUPLICATE KEY UPDATE status='approved',is_active=1,decided_at=NOW(),updated_at=NOW()"
+                )->execute([':student_id'=>$studentProfileId,':profile_id'=>$profileId]);
+                $enrollmentFind = $db->prepare(
+                    'SELECT id FROM classroom_enrollment_requests WHERE student_id=:student_id AND doctor_profile_id=:profile_id LIMIT 1'
+                );
+                $enrollmentFind->execute([':student_id'=>$studentProfileId,':profile_id'=>$profileId]);
+                $enrollmentId = (int) $enrollmentFind->fetchColumn();
+                if ($enrollmentId > 0) markDemo($db, 'classroom_enrollment_requests', $enrollmentId, 'classroom-enrollment:' . $n);
+                $accounts[] = [
+                    'user_id'=>$studentId,'email'=>$email,'phone'=>'Not required','role'=>'Student',
+                    'name'=>"Demo Student {$n}",'password'=>$password,'updated'=>false,
+                ];
+            }
+        }
+
         // Appointments, linked to demo doctors/patients/chambers.
         $profileIds = [];
         $profileRows = $db->query("SELECT id FROM doctor_profiles WHERE is_demo=1 ORDER BY id LIMIT 2");
@@ -383,12 +492,12 @@ function seed(PDO $db): array {
         $chamberIds = [];
         foreach ($chamberRows as $row) $chamberIds[] = (int) $row['id'];
         $statuses = ['pending','confirmed','completed','cancelled'];
-        foreach ($patients as $index => $patient) {
+        foreach ($statuses as $index => $status) {
+            $patient = $patients[$index % count($patients)];
             $profileId = $profileIds[$index % max(1, count($profileIds))] ?? null;
             $chamberId = $chamberIds[$index % max(1, count($chamberIds))] ?? null;
             $doctorId = $doctorUsers[$index % 2]['id'];
             if (!$profileId) continue;
-            $status = $statuses[$index];
             $key = 'demo-appointment:' . ($index + 1);
             $find = $db->prepare('SELECT id,is_demo FROM appointments WHERE idempotency_key=:key LIMIT 1');
             $find->execute([':key'=>$key]);
@@ -456,9 +565,10 @@ function seed(PDO $db): array {
                 } else {
                     $db->prepare(
                         'INSERT INTO invoices (patient_id,invoice_number,invoice_date,due_date,subtotal,total,paid_amount,due_amount,status,source_module,created_by,is_demo)
-                         VALUES (:patient_id,:number,CURRENT_DATE,DATE_ADD(CURRENT_DATE,INTERVAL 7 DAY),:amount,:amount,:paid,:due,:status,"demo",:created_by,1)'
+                         VALUES (:patient_id,:number,CURRENT_DATE,DATE_ADD(CURRENT_DATE,INTERVAL 7 DAY),:subtotal,:total,:paid,:due,:status,"demo",:created_by,1)'
                     )->execute([
-                        ':patient_id'=>$patient['id'],':number'=>$number,':amount'=>1500.00+$index*500,
+                        ':patient_id'=>$patient['id'],':number'=>$number,
+                        ':subtotal'=>1500.00+$index*500,':total'=>1500.00+$index*500,
                         ':paid'=>$index===0?(1500.00+$index*500):0.00,':due'=>$index===0?0.00:(1500.00+$index*500),
                         ':status'=>$index===0?'paid':'pending',':created_by'=>$accountant,
                     ]);
@@ -490,8 +600,9 @@ function seed(PDO $db): array {
                 'Application Demo URL: ' . DEMO_APP_URL,
                 'Login Page URLs:',
                 '- Administrator / Staff / Doctor: ' . rtrim(DEMO_APP_URL,'/') . '/',
+                '- Content Administrator: ' . rtrim(DEMO_APP_URL,'/') . '/login?portal=admin',
                 '- Patient: ' . rtrim(DEMO_APP_URL,'/') . '/',
-                '- Classroom: ' . rtrim(DEMO_APP_URL,'/') . '/PublicClassroom',
+                '- Classroom Student: ' . rtrim(DEMO_APP_URL,'/') . '/classroom',
                 '',
                 'All accounts are synthetic and approved for DEMO use only.',
                 '',
@@ -545,15 +656,16 @@ function resetDemo(PDO $db): array {
     $runId = (int) $db->lastInsertId();
     $allowed = [
         'admin_accounts','users','patients','patient_login','doctor_profiles','doctor_chambers','staff_profiles',
-        'appointments','classroom_courses','learning_videos','testimonials','invoices','payments','notifications'
+        'appointments','classroom_courses','classroom_students','classroom_enrollment_requests','learning_videos','testimonials','invoices','payments','notifications'
     ];
     $deleted = 0;
     try {
         $db->beginTransaction();
-        $rows = $db->query(
-            'SELECT table_name,record_id FROM demo_markers
-             WHERE table_name IN (' . implode(',', array_fill(0,count($allowed),'?')) . ')
-             ORDER BY id DESC'
+        $placeholders = implode(',', array_fill(0, count($allowed), '?'));
+        $rows = $db->prepare(
+        'SELECT table_name,record_id FROM demo_markers
+         WHERE table_name IN (' . $placeholders . ')
+         ORDER BY id DESC'
         );
         $rows->execute($allowed);
         $markers = $rows->fetchAll(PDO::FETCH_ASSOC);
@@ -582,7 +694,7 @@ function resetDemo(PDO $db): array {
 function status(PDO $db): array {
     ensureDemoSchema($db);
     $counts = [];
-    foreach (['admin_accounts','users','patients','doctor_profiles','doctor_chambers','staff_profiles','appointments','classroom_courses','learning_videos','testimonials','invoices','payments','notifications'] as $table) {
+    foreach (['admin_accounts','users','patients','doctor_profiles','doctor_chambers','staff_profiles','appointments','classroom_courses','classroom_students','classroom_enrollment_requests','learning_videos','testimonials','invoices','payments','notifications'] as $table) {
         if (!tableExists($db,$table) || !columnExists($db,$table,'is_demo')) continue;
         $counts[$table] = (int) $db->query("SELECT COUNT(*) FROM `$table` WHERE is_demo=1")->fetchColumn();
     }

@@ -21,6 +21,7 @@ class Database {
 
         // Try environment variables first (more secure)
         $host = getenv('DB_HOST') ?: DB_HOST;
+        $port = (int) (getenv('DB_PORT') ?: DB_PORT);
         $name = getenv('DB_NAME') ?: DB_NAME;
         $user = getenv('DB_USER') ?: DB_USER;
         $pass = getenv('DB_PASS') ?: DB_PASS;
@@ -28,6 +29,7 @@ class Database {
         // Fall back to config file
         self::$config = [
             'host' => $host,
+            'port' => $port,
             'name' => $name,
             'user' => $user,
             'pass' => $pass,
@@ -44,8 +46,9 @@ class Database {
                 self::loadConfig();
 
                 $dsn = sprintf(
-                    'mysql:host=%s;dbname=%s;charset=%s',
+                    'mysql:host=%s;port=%d;dbname=%s;charset=%s',
                     self::$config['host'],
+                    self::$config['port'],
                     self::$config['name'],
                     self::$config['charset']
                 );

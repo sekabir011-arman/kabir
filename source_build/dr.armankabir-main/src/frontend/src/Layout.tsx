@@ -29,16 +29,18 @@ function MobileMenuButton() {
 
 export default function Layout({ children, currentPageName }: LayoutProps) {
 	return (
-		<SidebarProvider defaultOpen className="h-screen min-h-0 overflow-hidden">
+		<SidebarProvider defaultOpen className="h-dvh min-h-0 w-full overflow-hidden">
 			<Sidebar />
-			<SidebarInset className="min-h-0 overflow-hidden">
+			<SidebarInset className="min-w-0 min-h-0 overflow-hidden">
 				<header className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-background px-4">
 					<MobileMenuButton />
 					<h1 className="text-sm font-semibold text-foreground">
 						{currentPageName ?? "Dashboard"}
 					</h1>
 				</header>
-				<main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
+				<main className="min-h-0 min-w-0 w-full flex-1 overflow-x-hidden overflow-y-auto">
+					{children}
+				</main>
 				<footer className="hidden shrink-0 border-t border-border bg-card px-6 py-3 md:block">
 					<p className="text-center text-xs text-muted-foreground">
 						© {new Date().getFullYear()} Dr. Arman Kabir Care. Healthcare
