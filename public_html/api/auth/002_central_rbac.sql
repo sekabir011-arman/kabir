@@ -92,6 +92,12 @@ JOIN admin_roles r ON r.id = rp.role_id AND r.slug = 'super_admin'
 JOIN admin_permissions p ON p.id = rp.permission_id AND p.key_name = 'manage_announcements';
 
 -- Backfill legacy user role column into normalized user_roles.
+DELETE ur
+FROM user_roles ur
+LEFT JOIN users u ON u.id = ur.user_id
+LEFT JOIN admin_roles r ON r.id = ur.role_id AND r.slug = u.role
+WHERE u.id IS NULL OR r.id IS NULL;
+
 INSERT IGNORE INTO user_roles (user_id, role_id)
 SELECT u.id, r.id
 FROM users u

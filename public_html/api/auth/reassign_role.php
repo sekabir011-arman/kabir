@@ -52,6 +52,7 @@ try {
     }
     
     $oldRole = $targetUser['role'];
+    $db->beginTransaction();
     
     // Update role
     $stmt = $db->prepare('UPDATE users SET role = :role, updated_at = NOW() WHERE id = :id');
@@ -59,19 +60,7 @@ try {
         ':role' => $newRole,
         ':id' => $targetUserId,
     ]);
-    $roleRow = $db->prepare('SELECT id FROM admin_roles WHERE slug=:slug LIMIT 1');
-    $roleRow->execute([':slug'=>$newRole]);
-    $roleId = (int)$roleRow->fetchColumn();
-    if ($roleId > 0) {
-        $db->prepare('DELETE FROM user_roles WHERE user_id=:user_id')
-            ->execute([':user_id'=>$targetUserId]);
-        $db->prepare('INSERT IGNORE INTO user_roles (user_id,role_id,assigned_by) VALUES (:user_id,:role_id,:assigned_by)')
-            ->execute([
-                ':user_id'=>$targetUserId,
-                ':role_id'=>$roleId,
-                ':assigned_by'=>(int)$user['id'],
-            ]);
-    }
+    syncUserRoleAssignment($db, $targetUserId, $newRole, (int) $user['id']);
     
     // Log audit
     logAudit($user['id'], null, 'update', 'user', $targetUserId,
@@ -79,6 +68,7 @@ try {
         ['role' => $newRole]
     );
     
+    $db->commit();
     successResponse([
         'user_id' => $targetUserId,
         'email' => $targetUser['email'],
@@ -87,7 +77,10 @@ try {
         'new_role' => $newRole,
     ], 'Role reassigned successfully');
     
-} catch (\Exception $e) {
+} catch (\Throwable $e) {
+    if (isset($db) && $db->inTransaction()) {
+        $db->rollBack();
+    }
     error_log('Reassign role error: ' . $e->getMessage());
     errorResponse('Failed to reassign role', 500);
 }

@@ -88,8 +88,12 @@ try {
     $updates[] = 'updated_at = NOW()';
     $updateStr = implode(', ', $updates);
     
+    $db->beginTransaction();
     $updateStmt = $db->prepare("UPDATE users SET $updateStr WHERE id = :id");
     $updateStmt->execute($params);
+    if (isset($input['role'])) {
+        syncUserRoleAssignment($db, $id, (string) $newRole, (int) $user['id']);
+    }
     
     // Fetch updated user
     $fetchStmt = $db->prepare('SELECT id, email, full_name, name_bn, role, specialization, phone, photo_url, signature_url, bmdc_registration, is_active, updated_at FROM users WHERE id = :id');
@@ -97,10 +101,14 @@ try {
     $updated = $fetchStmt->fetch();
     
     logAudit($user['id'], null, 'update', 'user', $id, $existing, $updated);
+    $db->commit();
     
     successResponse($updated, 'Staff member updated successfully');
     
-} catch (\Exception $e) {
+} catch (\Throwable $e) {
+    if (isset($db) && $db->inTransaction()) {
+        $db->rollBack();
+    }
     error_log('Update staff error: ' . $e->getMessage());
     errorResponse('Failed to update staff member', 500);
 }

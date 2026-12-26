@@ -197,6 +197,37 @@ function requireAuth(): array {
     return $user;
 }
 
+function syncUserRoleAssignment(PDO $db, int $userId, string $roleSlug, ?int $assignedBy = null): void {
+    $table = $db->prepare(
+        'SELECT COUNT(*) FROM information_schema.TABLES
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = \'user_roles\''
+    );
+    $table->execute();
+    if ((int) $table->fetchColumn() === 0) {
+        return;
+    }
+
+    $role = $db->prepare(
+        'SELECT id FROM admin_roles WHERE slug=:slug AND is_active=1 LIMIT 1'
+    );
+    $role->execute([':slug' => $roleSlug]);
+    $roleId = (int) $role->fetchColumn();
+    if ($roleId === 0) {
+        throw new RuntimeException('Cannot assign an inactive or unknown user role.');
+    }
+
+    $db->prepare('DELETE FROM user_roles WHERE user_id=:user_id')
+        ->execute([':user_id' => $userId]);
+    $db->prepare(
+        'INSERT INTO user_roles (user_id,role_id,assigned_by)
+         VALUES (:user_id,:role_id,:assigned_by)'
+    )->execute([
+        ':user_id' => $userId,
+        ':role_id' => $roleId,
+        ':assigned_by' => $assignedBy,
+    ]);
+}
+
 /**
  * Require specific role(s). Sends 403 if not authorized.
  */
@@ -320,12 +351,16 @@ function hasPermission(array $user, string $permission): bool {
             $role->execute([':account_type'=>$accountType,':account_id'=>$accountId,':permission_id'=>$permissionId]);
             if ((int)$role->fetchColumn()>0) return true;
             if (($user['session_type'] ?? '') === 'user') {
+                // Ignore stale mappings after a role change.
                 $userRole=$db->prepare(
                     'SELECT COUNT(*) FROM user_roles ur
+                     JOIN admin_roles r ON r.id=ur.role_id
+                       AND r.slug=:role AND r.is_active=1
                      JOIN admin_role_permissions rp ON rp.role_id=ur.role_id
                      WHERE ur.user_id=:user_id AND rp.permission_id=:permission_id'
                 );
                 $userRole->execute([
+                    ':role' => (string) $user['role'],
                     ':user_id'=>(int)$user['id'],
                     ':permission_id'=>$permissionId,
                 ]);
