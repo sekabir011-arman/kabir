@@ -50,6 +50,10 @@ RewriteRule ^.*\.(env|config|sql|md|gitignore|cache)$ - [F,L]
 # protect PHP execution, so the whole subtree must be denied here.
 RewriteRule ^public_html(/|$) - [F,L]
 
+# The bundled phpMyAdmin copy is not part of the application and must not be
+# reachable from the public document root.
+RewriteRule ^phpmyadmin(/|$) - [F,L]
+
 # ─── Force HTTPS ───────────────────────────────────────────────────────────
 RewriteCond %{HTTPS} !=on
 RewriteCond %{HTTP:X-Forwarded-Proto} !https

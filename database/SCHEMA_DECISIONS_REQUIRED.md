@@ -181,13 +181,14 @@ delete historical JSON.
 
 ### 4.11 Admission doctor-profile identity migration conflict
 
-`004_central_clinical_doctor_identity.sql` attempts to create an index on
-`admissions.doctor_profile_id` without adding that column. The historical
-admissions DDL does not include it, while current admissions code and migration
-005 use `responsible_doctor_profile_id`. The schema draft includes only the
+`004_central_clinical_doctor_identity.sql` previously attempted to create an
+index on `admissions.doctor_profile_id` without adding that column. That
+unverified index operation has been removed. The historical admissions DDL
+does not include `doctor_profile_id`, while current admissions code and
+migration 005 use `responsible_doctor_profile_id`; migration 005 adds and
+indexes that verified relationship. The schema draft includes only the
 verified `responsible_doctor_profile_id` relationship and does not add a
 second potentially conflicting doctor-profile field.
 
-**Choose:** correct/retire the 004 admissions index operation, or provide
-source evidence that `admissions.doctor_profile_id` has a distinct business
-meaning and should be retained separately.
+No separate `admissions.doctor_profile_id` field is proposed. If it has a
+distinct business meaning, provide source evidence before adding it.

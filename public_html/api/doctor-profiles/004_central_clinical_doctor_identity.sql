@@ -14,4 +14,3 @@ WHERE a.doctor_profile_id IS NULL
   AND (SELECT COUNT(*) FROM doctor_profiles p WHERE p.user_id=a.doctor_id AND p.deleted_at IS NULL)=1;
 
 CREATE INDEX IF NOT EXISTS ix_appointments_doctor_profile ON appointments (doctor_profile_id);
-CREATE INDEX IF NOT EXISTS ix_admissions_doctor_profile ON admissions (doctor_profile_id);
