@@ -150,26 +150,28 @@ function SidebarNavigation() {
 
 	return (
 		<SidebarFrame collapsible="icon" variant="sidebar">
-			<SidebarHeader className="flex-row items-center justify-between border-b border-sidebar-border px-3 py-3 group-data-[collapsible=icon]:justify-center">
-				<div className="flex min-w-0 items-center gap-3 group-data-[collapsible=icon]:hidden">
+			<SidebarHeader className="flex-row items-center justify-between border-b border-sidebar-border px-3 py-2 group-data-[collapsible=icon]:justify-center">
+				<div className="flex min-w-0 flex-1 items-center gap-3 group-data-[collapsible=icon]:hidden">
 					<div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
 						AK
 					</div>
-					<div className="min-w-0">
-						<p className="truncate text-sm font-semibold">Arman Care</p>
-						<p className="truncate text-xs text-muted-foreground">
+					<div className="flex min-w-0 flex-1 flex-col">
+						<p className="truncate whitespace-nowrap text-sm font-semibold">
+							Arman Care
+						</p>
+						<p className="truncate whitespace-nowrap text-xs text-muted-foreground">
 							Clinical workspace
 						</p>
 					</div>
 				</div>
 				<SidebarTrigger
-					className="hidden shrink-0 md:inline-flex"
+					className="hidden shrink-0 lg:inline-flex"
 					aria-label="Collapse or expand sidebar"
 					title="Collapse or expand sidebar"
 				/>
 				<button
 					type="button"
-					className="inline-flex size-8 shrink-0 items-center justify-center rounded-md hover:bg-sidebar-accent md:hidden"
+					className="inline-flex size-8 shrink-0 items-center justify-center rounded-md hover:bg-sidebar-accent lg:hidden"
 					aria-label="Close navigation menu"
 					onClick={() => setOpenMobile(false)}
 				>
@@ -427,26 +429,28 @@ function AdminSidebarNavigation() {
 
 	return (
 		<SidebarFrame collapsible="icon" variant="sidebar">
-			<SidebarHeader className="flex-row items-center justify-between border-b border-sidebar-border px-3 py-3 group-data-[collapsible=icon]:justify-center">
-				<div className="flex min-w-0 items-center gap-3 group-data-[collapsible=icon]:hidden">
+			<SidebarHeader className="flex-row items-center justify-between border-b border-sidebar-border px-3 py-2 group-data-[collapsible=icon]:justify-center">
+				<div className="flex min-w-0 flex-1 items-center gap-3 group-data-[collapsible=icon]:hidden">
 					<div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
 						AK
 					</div>
-					<div className="min-w-0">
-						<p className="truncate text-sm font-semibold">Arman Care</p>
-						<p className="truncate text-xs text-muted-foreground">
+					<div className="flex min-w-0 flex-1 flex-col">
+						<p className="truncate whitespace-nowrap text-sm font-semibold">
+							Arman Care
+						</p>
+						<p className="truncate whitespace-nowrap text-xs text-muted-foreground">
 							Admin Control Panel
 						</p>
 					</div>
 				</div>
 				<SidebarTrigger
-					className="hidden shrink-0 md:inline-flex"
+					className="hidden shrink-0 lg:inline-flex"
 					aria-label="Collapse or expand sidebar"
 					title="Collapse or expand sidebar"
 				/>
 				<button
 					type="button"
-					className="inline-flex size-8 shrink-0 items-center justify-center rounded-md hover:bg-sidebar-accent md:hidden"
+					className="inline-flex size-8 shrink-0 items-center justify-center rounded-md hover:bg-sidebar-accent lg:hidden"
 					aria-label="Close navigation menu"
 					onClick={() => setOpenMobile(false)}
 				>

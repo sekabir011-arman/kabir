@@ -1,5 +1,5 @@
-import typography from "@tailwindcss/typography";
 import containerQueries from "@tailwindcss/container-queries";
+import typography from "@tailwindcss/typography";
 import animate from "tailwindcss-animate";
 
 /** @type {import('tailwindcss').Config} */
@@ -61,7 +61,7 @@ export default {
           5: "oklch(var(--chart-5))",
         },
         sidebar: {
-          DEFAULT: "oklch(var(--sidebar))",
+          DEFAULT: "oklch(var(--sidebar-background))",
           foreground: "oklch(var(--sidebar-foreground))",
           primary: "oklch(var(--sidebar-primary))",
           "primary-foreground": "oklch(var(--sidebar-primary-foreground))",

@@ -14,11 +14,14 @@ try {
         . 'dismissal_mode, dismissal_duration, revision, start_at, expires_at, status, published_at '
         . 'FROM homepage_announcements '
         . 'WHERE is_enabled = 1 AND is_published = 1 AND status = \'published\' '
-        . 'AND (start_at IS NULL OR start_at <= :utc_now) '
-        . 'AND (expires_at IS NULL OR expires_at > :utc_now) '
+        . 'AND (start_at IS NULL OR start_at <= :start_utc_now) '
+        . 'AND (expires_at IS NULL OR expires_at > :expires_utc_now) '
         . 'ORDER BY priority DESC, display_order ASC, id ASC'
     );
-    $stmt->execute([':utc_now' => $utcNow]);
+    $stmt->execute([
+        ':start_utc_now' => $utcNow,
+        ':expires_utc_now' => $utcNow,
+    ]);
     $announcements = $stmt->fetchAll(PDO::FETCH_ASSOC);
     foreach ($announcements as &$announcement) {
         $announcement['revision'] = (int) ($announcement['revision'] ?? 1);

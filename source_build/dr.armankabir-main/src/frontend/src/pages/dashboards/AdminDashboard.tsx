@@ -8,6 +8,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { cn } from "@/lib/utils";
 import {
   Activity,
   BarChart2,
@@ -15,6 +18,7 @@ import {
   CheckCircle2,
   Clock,
   Database,
+  LayoutDashboard,
   RefreshCw,
   ShieldAlert,
   UserCheck,
@@ -32,9 +36,15 @@ import {
   saveRegistry,
 } from "../../hooks/useAdminSave";
 import type { DoctorAccount, PatientAccount } from "../../hooks/useAdminSave";
+import { storage } from "../../lib/storageAdapter";
 import { STAFF_ROLE_LABELS } from "../../types";
 import type { StaffRole } from "../../types";
-import { storage } from "../../lib/storageAdapter";
+
+type AdminDashboardSection = "overview" | "approvals" | "activity";
+
+function isAdminDashboardSection(value: string): value is AdminDashboardSection {
+  return value === "overview" || value === "approvals" || value === "activity";
+}
 
 function getTotalPatients(): number {
   let count = 0;
@@ -105,6 +115,9 @@ function getTopActionsThisWeek(): Array<{ action: string; count: number }> {
 }
 
 export default function AdminDashboard() {
+  const isMobile = useIsMobile(768);
+  const [activeSection, setActiveSection] =
+    useState<AdminDashboardSection>("overview");
   const [pendingStaff, setPendingStaff] = useState<DoctorAccount[]>([]);
   const [pendingPatients, setPendingPatients] = useState<PatientAccount[]>([]);
   const [approvalRoles, setApprovalRoles] = useState<Record<string, StaffRole>>(
@@ -213,8 +226,60 @@ export default function AdminDashboard() {
         </div>
       </div>
 
+      <Tabs
+        value={activeSection}
+        onValueChange={(value) => {
+          if (isAdminDashboardSection(value)) setActiveSection(value);
+        }}
+        orientation={isMobile ? "horizontal" : "vertical"}
+        className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-[12rem_minmax(0,1fr)] md:items-start md:gap-6"
+      >
+        <TabsList
+          aria-label="Admin dashboard sections"
+          className="grid h-auto w-full grid-cols-3 gap-1 rounded-xl border border-border bg-card p-1 shadow-sm md:sticky md:top-4 md:flex md:flex-col md:items-stretch md:justify-start"
+        >
+          <TabsTrigger
+            id="admin-dashboard-tab-overview"
+            aria-controls="admin-dashboard-view"
+            value="overview"
+            className="min-w-0 gap-1.5 px-2 text-xs md:w-full md:flex-none md:justify-start md:px-3 md:text-sm"
+          >
+            <LayoutDashboard aria-hidden="true" />
+            <span>Overview</span>
+          </TabsTrigger>
+          <TabsTrigger
+            id="admin-dashboard-tab-approvals"
+            aria-controls="admin-dashboard-view"
+            value="approvals"
+            className="min-w-0 gap-1.5 px-2 text-xs md:w-full md:flex-none md:justify-start md:px-3 md:text-sm"
+          >
+            <UserCheck aria-hidden="true" />
+            <span>Approvals</span>
+          </TabsTrigger>
+          <TabsTrigger
+            id="admin-dashboard-tab-activity"
+            aria-controls="admin-dashboard-view"
+            value="activity"
+            className="min-w-0 gap-1.5 px-2 text-xs md:w-full md:flex-none md:justify-start md:px-3 md:text-sm"
+          >
+            <Activity aria-hidden="true" />
+            <span>Activity</span>
+          </TabsTrigger>
+        </TabsList>
+
+        <section
+          id="admin-dashboard-view"
+          role="tabpanel"
+          aria-labelledby={`admin-dashboard-tab-${activeSection}`}
+          className="min-w-0 space-y-4 sm:space-y-6"
+        >
       {/* System stats */}
-      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div
+        className={cn(
+          "grid grid-cols-1 min-[420px]:grid-cols-2 xl:grid-cols-4 gap-3",
+          activeSection !== "overview" && "hidden",
+        )}
+      >
         <div className="rounded-xl shadow-sm overflow-hidden">
           <div className="bg-gradient-to-r from-blue-600 to-indigo-700 p-4 flex items-center justify-between">
             <p className="text-3xl font-bold text-white leading-none">
@@ -269,7 +334,12 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-4">
+      <div
+        className={cn(
+          "grid xl:grid-cols-2 gap-4",
+          activeSection !== "approvals" && "hidden",
+        )}
+      >
         {/* Staff approvals */}
         <Card className={pendingStaff.length > 0 ? "border-amber-200" : ""}>
           <CardHeader className="pb-3 pt-4 px-5">
@@ -441,7 +511,7 @@ export default function AdminDashboard() {
       </div>
 
       {/* Audit log */}
-      <Card>
+      <Card className={cn(activeSection !== "activity" && "hidden")}>
         <CardHeader className="pb-3 pt-4 px-5">
           <div className="flex flex-wrap items-center gap-2">
             <ShieldAlert className="w-4 h-4 text-purple-600" />
@@ -516,10 +586,13 @@ export default function AdminDashboard() {
       </Card>
 
       {/* ── ACTION CENTER ── */}
-      <div className="grid lg:grid-cols-3 gap-4">
+      <div className="grid gap-4 xl:grid-cols-2">
         {/* System Overview */}
         <Card
-          className="border-l-4 border-l-purple-500"
+          className={cn(
+            "border-l-4 border-l-purple-500",
+            activeSection !== "overview" && "hidden",
+          )}
           data-ocid="admin.system_overview.panel"
         >
           <CardHeader className="pb-3 pt-4 px-5">
@@ -581,7 +654,10 @@ export default function AdminDashboard() {
 
         {/* Top Actions This Week */}
         <Card
-          className="border-l-4 border-l-blue-500"
+          className={cn(
+            "border-l-4 border-l-blue-500",
+            activeSection !== "activity" && "hidden",
+          )}
           data-ocid="admin.top_actions.panel"
         >
           <CardHeader className="pb-3 pt-4 px-5">
@@ -635,7 +711,11 @@ export default function AdminDashboard() {
 
         {/* Pending Staff Applications */}
         <Card
-          className={`border-l-4 ${pendingStaff.length > 0 ? "border-l-amber-500" : "border-l-emerald-500"}`}
+          className={cn(
+            "border-l-4",
+            pendingStaff.length > 0 ? "border-l-amber-500" : "border-l-emerald-500",
+            activeSection !== "approvals" && "hidden",
+          )}
           data-ocid="admin.pending_staff.panel"
         >
           <CardHeader className="pb-3 pt-4 px-5">
@@ -697,6 +777,8 @@ export default function AdminDashboard() {
           </CardContent>
         </Card>
       </div>
+        </section>
+      </Tabs>
     </div>
   );
 }
