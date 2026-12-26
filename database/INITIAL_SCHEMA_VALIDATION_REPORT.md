@@ -2,16 +2,19 @@
 
 ## Scope and result
 
-- Draft: `database/initial_schema.sql` for a new, empty MariaDB 10.11 database.
-- Tables: **134**, each defined once.
-- SQL execution against MariaDB/MySQL: **NOT RUN**. No local server/client was available; no cPanel or hosted database was accessed.
+- Reconciled draft: `database/initial_schema.sql` for a new, empty MariaDB 10.11 database.
+- Tables: **149**, each defined once.
+- SQL execution against MariaDB 10.11: **PASSED** in a disposable database.
+- Repeated repository demo seeding: **PASSED** in the disposable rebuilt schema.
 - Validation performed: static DDL/table/FK/type/order/safety checks using repository-local parsing. These checks do not replace a disposable MariaDB import test.
-- Readiness: **draft for manual review; not ready for production import** until blockers and decisions below are resolved and a real disposable MariaDB import is validated.
+- Readiness: **fresh-schema DDL import passed disposable MariaDB validation**.
+  Production import still requires owner-approved schema/export compatibility,
+  API integration testing, and owner configuration.
 - The file contains DDL only, no patient/user/application records, credentials, or tokens, and no `DROP`, `TRUNCATE`, `INSERT`, or data-update statements. It does not create/select the target database; select the new database before import.
 
 ## Static validation results
 
-- Unique table definitions: PASS (134/134).
+- Unique table definitions: PASS (149/149).
 - Foreign-key targets: PASS; all 244 declared foreign keys resolve to included parent tables and columns.
 - Foreign-key data types and signedness: PASS; local static comparison found no type mismatch.
 - Dependency order: PASS; every parent table precedes its child; no FK dependency cycles.

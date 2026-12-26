@@ -38,26 +38,23 @@ and `RBAC_TEST_REPORT.md`.
 
 ## Database and migrations
 
-- `database/initial_schema.sql` was imported successfully into disposable
-  MariaDB 10.11.14 without SQL import errors. The disposable database contains
-  **139 tables** after the demo migration.
-- The central schema currently contains **136** table creation statements;
-  the demo migration supplies the remaining demo-only compatibility tables and
-  columns.
-- Audit documents disagree about the schema state and counts: one says no
-  initial schema was generated, another reports 134 tables, while the current
-  file has 136 table definitions. Reconcile these records before treating the
-  schema as authoritative.
+- `database/initial_schema.sql` was rebuilt and imported successfully into
+  disposable MariaDB 10.11.14 without SQL import errors. The rebuilt schema
+  contains **149 tables**.
+- The repository demo migration and seeder were also applied successfully;
+  demo-only compatibility tables are not part of the production schema unless
+  explicitly enabled.
+- The reconciled schema now contains 149 unique table definitions and passed a
+  disposable MariaDB import. Older audit reports that referenced 134 or 136
+  tables describe earlier drafts and are superseded for table-count purposes.
 - The schema and module migrations contain unresolved compatibility decisions
   and API/schema mismatches documented in
   `database/SCHEMA_DECISIONS_REQUIRED.md` and
   `database/INITIAL_SCHEMA_VALIDATION_REPORT.md`.
-- No MySQL/MariaDB client, `pdo_mysql` PHP driver, or repository `.env` is
-  available here. The seeder previously failed closed for missing DB settings.
-  No schema import, migration, seed, or rollback was run.
-- A production-ready schema, migration order, rollback strategy, and fresh
-  database bootstrap cannot be certified without an isolated disposable
-  MariaDB/MySQL instance. Do not import the current draft into production.
+- The fresh schema and demo seeder passed disposable MariaDB execution, but no
+  live cPanel database or owner-approved structure-only export was supplied.
+- A live production import, owner data migration, and cPanel rollback run remain
+  unperformed. Do not import without a structure-only compatibility review.
 
 ## Authentication and account provisioning
 

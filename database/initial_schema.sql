@@ -1,7 +1,7 @@
--- Fresh-install schema draft for MariaDB 10.11 / cPanel.
--- Schema and system-role seed: no accounts, passwords, clinical records, or destructive statements.
--- Historical core DDL reconciled with active current application migrations; see accompanying reports.
--- Review unresolved API/schema compatibility items before importing into any database.
+-- Reconciled fresh-install schema for MariaDB 10.11 / cPanel.
+-- This file contains DDL and role/permission reference data only.
+-- It creates no real accounts, passwords, clinical records, or financial records.
+-- It contains no DROP, TRUNCATE, or table-row deletion statements.
 SET NAMES utf8mb4;
 -- admin_accounts
 CREATE TABLE IF NOT EXISTS admin_accounts (
@@ -11,11 +11,14 @@ CREATE TABLE IF NOT EXISTS admin_accounts (
     display_name    VARCHAR(255) NOT NULL,
     is_active       TINYINT(1) NOT NULL DEFAULT 1,
     approval_status ENUM('pending','approved','rejected','suspended','deactivated') NOT NULL DEFAULT 'approved',
+    email           VARCHAR(255) NULL,
     approved_by     BIGINT UNSIGNED NULL,
     approved_at     DATETIME NULL,
     rejection_reason VARCHAR(1000) NULL,
     suspended_at    DATETIME NULL,
     deactivated_at  DATETIME NULL,
+    password_change_required TINYINT(1) NOT NULL DEFAULT 0,
+    password_changed_at DATETIME NULL,
     created_by      BIGINT UNSIGNED NULL,
     last_login_at   TIMESTAMP NULL DEFAULT NULL,
     created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -220,6 +223,8 @@ CREATE TABLE IF NOT EXISTS classroom_courses (
             difficulty ENUM('beginner', 'intermediate', 'advanced') DEFAULT 'beginner',
             thumbnail_url VARCHAR(500) DEFAULT NULL,
             instructor_id BIGINT UNSIGNED NOT NULL,
+            doctor_profile_id BIGINT UNSIGNED NULL,
+            ownership_status VARCHAR(20) NOT NULL DEFAULT 'unassigned',
             status ENUM('draft', 'published', 'archived') NOT NULL DEFAULT 'draft',
             estimated_duration VARCHAR(100) DEFAULT NULL,
             total_lessons INT UNSIGNED NOT NULL DEFAULT 0,
@@ -937,6 +942,16 @@ CREATE TABLE IF NOT EXISTS users (
     suspended_at DATETIME DEFAULT NULL,
     deactivated_by BIGINT UNSIGNED DEFAULT NULL,
     deactivated_at DATETIME DEFAULT NULL,
+    requested_category VARCHAR(100) DEFAULT NULL,
+    actual_role VARCHAR(64) DEFAULT NULL,
+    approval_status VARCHAR(32) DEFAULT NULL,
+    approved_by BIGINT UNSIGNED DEFAULT NULL,
+    approved_at DATETIME DEFAULT NULL,
+    reapplication_count INT UNSIGNED NOT NULL DEFAULT 0,
+    reapplication_at DATETIME DEFAULT NULL,
+    department VARCHAR(255) DEFAULT NULL,
+    password_change_required TINYINT(1) NOT NULL DEFAULT 0,
+    password_changed_at DATETIME DEFAULT NULL,
     email_verified_at TIMESTAMP NULL DEFAULT NULL,
     last_login_at TIMESTAMP NULL DEFAULT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -955,6 +970,7 @@ CREATE TABLE IF NOT EXISTS doctor_profiles (
   slug VARCHAR(191) NOT NULL,
   doctor_key VARCHAR(50) NULL,
   user_id BIGINT UNSIGNED NULL,
+  account_email VARCHAR(255) NULL,
   suspended_at DATETIME NULL,
   suspended_by BIGINT UNSIGNED NULL,
   name VARCHAR(255) NOT NULL,
@@ -1253,6 +1269,7 @@ CREATE TABLE IF NOT EXISTS classroom_students (
             id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             user_id BIGINT UNSIGNED NOT NULL UNIQUE,
             student_id VARCHAR(50) NOT NULL UNIQUE,
+            requested_doctor_profile_id BIGINT UNSIGNED NULL,
             full_name VARCHAR(255) NOT NULL,
             name_bn VARCHAR(255) DEFAULT NULL,
             email VARCHAR(255) NOT NULL UNIQUE,
@@ -1265,6 +1282,10 @@ CREATE TABLE IF NOT EXISTS classroom_students (
             emergency_contact_phone VARCHAR(50) DEFAULT NULL,
             blood_group VARCHAR(10) DEFAULT NULL,
             status ENUM('pending', 'approved', 'rejected', 'suspended') NOT NULL DEFAULT 'pending',
+            account_approved_by BIGINT UNSIGNED NULL,
+            account_approved_at DATETIME NULL,
+            account_rejection_reason TEXT NULL,
+            account_suspension_reason TEXT NULL,
             approval_date TIMESTAMP NULL DEFAULT NULL,
             rejected_at TIMESTAMP NULL DEFAULT NULL,
             suspended_at TIMESTAMP NULL DEFAULT NULL,
@@ -2208,7 +2229,14 @@ CREATE TABLE IF NOT EXISTS patient_login (
     password_hash   VARCHAR(255) NOT NULL,
     full_name       VARCHAR(255) DEFAULT NULL,
     name_bn         VARCHAR(255) DEFAULT NULL,
-    status          ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
+    status          ENUM('pending', 'approved', 'rejected', 'suspended', 'deactivated') NOT NULL DEFAULT 'pending',
+    password_change_required TINYINT(1) NOT NULL DEFAULT 0,
+    password_changed_at DATETIME NULL,
+    rejection_reason VARCHAR(1000) NULL,
+    approved_by_account_type VARCHAR(32) NULL,
+    approved_by_account_id BIGINT UNSIGNED NULL,
+    reapplication_count INT UNSIGNED NOT NULL DEFAULT 0,
+    reapplication_at DATETIME NULL,
     last_login_at   TIMESTAMP NULL DEFAULT NULL,
     approved_by     BIGINT UNSIGNED DEFAULT NULL,
     approved_at     TIMESTAMP NULL DEFAULT NULL,
@@ -2979,3 +3007,225 @@ CREATE TABLE IF NOT EXISTS medication_administrations (
 
 -- patient_record_access_audit
 CREATE TABLE IF NOT EXISTS patient_record_access_audit (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, patient_id BIGINT UNSIGNED NOT NULL, doctor_profile_id BIGINT UNSIGNED NULL, actor_user_id BIGINT UNSIGNED NULL, grant_id BIGINT UNSIGNED NULL, request_id BIGINT UNSIGNED NULL, action VARCHAR(48) NOT NULL, resource_type VARCHAR(48) NULL, resource_id BIGINT UNSIGNED NULL, outcome VARCHAR(24) NOT NULL, details_json JSON NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (id), KEY idx_record_access_audit_patient_time (patient_id,created_at), KEY idx_record_access_audit_doctor_time (doctor_profile_id,created_at), KEY idx_record_access_audit_grant (grant_id,created_at), CONSTRAINT fk_record_access_audit_patient FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE RESTRICT, CONSTRAINT fk_record_access_audit_doctor FOREIGN KEY (doctor_profile_id) REFERENCES doctor_profiles(id) ON DELETE SET NULL, CONSTRAINT fk_record_access_audit_user FOREIGN KEY (actor_user_id) REFERENCES users(id) ON DELETE SET NULL, CONSTRAINT fk_record_access_audit_grant FOREIGN KEY (grant_id) REFERENCES patient_record_access_grants(id) ON DELETE SET NULL, CONSTRAINT fk_record_access_audit_request FOREIGN KEY (request_id) REFERENCES patient_record_access_requests(id) ON DELETE SET NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Super Administrator bootstrap lock
+CREATE TABLE IF NOT EXISTS super_admin_bootstrap_lock (
+  id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
+  account_id BIGINT UNSIGNED NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY ux_super_admin_bootstrap_account (account_id),
+  CONSTRAINT fk_super_admin_bootstrap_account
+    FOREIGN KEY (account_id) REFERENCES admin_accounts(id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Administrator access requests
+CREATE TABLE IF NOT EXISTS admin_access_requests (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  username VARCHAR(255) NOT NULL,
+  display_name VARCHAR(255) NOT NULL,
+  password_hash VARCHAR(255) NOT NULL,
+  requested_role VARCHAR(64) NULL,
+  verification_notes TEXT NULL,
+  status ENUM('pending','approved','rejected','suspended') NOT NULL DEFAULT 'pending',
+  rejection_reason VARCHAR(1000) NULL,
+  reviewed_by BIGINT UNSIGNED NULL,
+  reviewed_at DATETIME NULL,
+  approved_admin_account_id BIGINT UNSIGNED NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_admin_access_username (username),
+  KEY ix_admin_access_status (status, created_at),
+  CONSTRAINT fk_admin_access_reviewer FOREIGN KEY (reviewed_by) REFERENCES admin_accounts(id) ON DELETE SET NULL,
+  CONSTRAINT fk_admin_access_admin_account FOREIGN KEY (approved_admin_account_id) REFERENCES admin_accounts(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Doctor profile account-link requests
+CREATE TABLE IF NOT EXISTS doctor_profile_link_requests (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  doctor_profile_id BIGINT UNSIGNED NOT NULL,
+  requested_by_user_id BIGINT UNSIGNED NOT NULL,
+  requested_email VARCHAR(255) NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'pending',
+  requested_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  decided_by_user_id BIGINT UNSIGNED NULL,
+  decided_by_account_type VARCHAR(32) NULL,
+  decided_by_account_id BIGINT UNSIGNED NULL,
+  decided_at DATETIME NULL,
+  decision_note TEXT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY ix_doctor_profile_link_profile_status (doctor_profile_id, status, requested_at),
+  KEY ix_doctor_profile_link_user_status (requested_by_user_id, status, requested_at),
+  CONSTRAINT chk_doctor_profile_link_status CHECK (status IN ('pending','approved','rejected','revoked')),
+  CONSTRAINT fk_doctor_profile_link_profile FOREIGN KEY (doctor_profile_id) REFERENCES doctor_profiles(id) ON DELETE CASCADE,
+  CONSTRAINT fk_doctor_profile_link_requester FOREIGN KEY (requested_by_user_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_doctor_profile_link_decider FOREIGN KEY (decided_by_user_id) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Classroom enrollment and access audit
+CREATE TABLE IF NOT EXISTS classroom_enrollment_requests (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  student_id BIGINT UNSIGNED NOT NULL,
+  doctor_profile_id BIGINT UNSIGNED NOT NULL,
+  status ENUM('pending','approved','rejected','revoked','suspended') NOT NULL DEFAULT 'pending',
+  requested_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  decided_by_user_id BIGINT UNSIGNED NULL,
+  decided_at DATETIME NULL,
+  decision_reason TEXT NULL,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_classroom_enrollment_student_doctor (student_id, doctor_profile_id),
+  KEY ix_classroom_enrollment_doctor_status (doctor_profile_id, status, is_active),
+  KEY ix_classroom_enrollment_student_status (student_id, status, is_active),
+  CONSTRAINT fk_cer_student FOREIGN KEY (student_id) REFERENCES classroom_students(id) ON DELETE CASCADE,
+  CONSTRAINT fk_cer_doctor FOREIGN KEY (doctor_profile_id) REFERENCES doctor_profiles(id) ON DELETE CASCADE,
+  CONSTRAINT fk_cer_decider FOREIGN KEY (decided_by_user_id) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS classroom_access_audit (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  actor_user_id BIGINT UNSIGNED NULL,
+  doctor_profile_id BIGINT UNSIGNED NULL,
+  student_id BIGINT UNSIGNED NULL,
+  action VARCHAR(64) NOT NULL,
+  entity_type VARCHAR(64) NOT NULL,
+  entity_id BIGINT UNSIGNED NULL,
+  reason TEXT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY ix_classroom_access_audit_actor (actor_user_id, created_at),
+  KEY ix_classroom_access_audit_doctor (doctor_profile_id, created_at),
+  KEY ix_classroom_access_audit_student (student_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Independent public content draft/publish workflow
+CREATE TABLE IF NOT EXISTS public_content_documents (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  content_key VARCHAR(40) NOT NULL,
+  status VARCHAR(20) NOT NULL,
+  revision INT UNSIGNED NOT NULL DEFAULT 1,
+  content JSON NOT NULL,
+  created_by BIGINT UNSIGNED NULL,
+  updated_by BIGINT UNSIGNED NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  published_by BIGINT UNSIGNED NULL,
+  published_at DATETIME NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_public_content_key_status (content_key, status),
+  KEY idx_public_content_status_updated (status, updated_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS public_content_versions (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  content_key VARCHAR(40) NOT NULL,
+  version_number INT UNSIGNED NOT NULL,
+  content JSON NOT NULL,
+  created_by BIGINT UNSIGNED NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  published_by BIGINT UNSIGNED NULL,
+  published_at DATETIME NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_public_content_version (content_key, version_number),
+  KEY idx_public_content_versions_key_published (content_key, published_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Public navigation published/draft/version workflow
+CREATE TABLE IF NOT EXISTS public_navigation_items (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  menu_key VARCHAR(100) NOT NULL,
+  label_en VARCHAR(150) NOT NULL,
+  label_bn VARCHAR(150) NOT NULL,
+  destination_type VARCHAR(20) NOT NULL,
+  destination_value VARCHAR(1000) NOT NULL,
+  display_order INT NOT NULL DEFAULT 0,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  show_desktop TINYINT(1) NOT NULL DEFAULT 1,
+  show_mobile TINYINT(1) NOT NULL DEFAULT 1,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_public_navigation_menu_key (menu_key),
+  KEY ix_public_navigation_published (is_active, display_order),
+  CONSTRAINT chk_public_navigation_destination_type CHECK (destination_type IN ('section','internal','external'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS public_navigation_settings (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  setting_key VARCHAR(100) NOT NULL,
+  setting_value TEXT NULL,
+  updated_by BIGINT UNSIGNED NULL,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_public_navigation_setting_key (setting_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS public_navigation_versions (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  version_number INT UNSIGNED NOT NULL,
+  configuration_json LONGTEXT NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'draft',
+  created_by BIGINT UNSIGNED NULL,
+  published_by BIGINT UNSIGNED NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  published_at DATETIME NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_public_navigation_version (version_number),
+  KEY ix_public_navigation_version_status (status, published_at),
+  CONSTRAINT chk_public_navigation_version_status CHECK (status IN ('draft','published','archived'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS public_navigation_audit (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  admin_id BIGINT UNSIGNED NULL,
+  action VARCHAR(50) NOT NULL,
+  entity_type VARCHAR(50) NOT NULL,
+  entity_id BIGINT UNSIGNED NULL,
+  old_value LONGTEXT NULL,
+  new_value LONGTEXT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY ix_public_navigation_audit_created (created_at),
+  KEY ix_public_navigation_audit_entity (entity_type, entity_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS public_navigation_draft_items (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  menu_key VARCHAR(100) NOT NULL,
+  label_en VARCHAR(150) NOT NULL,
+  label_bn VARCHAR(150) NOT NULL,
+  destination_type VARCHAR(20) NOT NULL,
+  destination_value VARCHAR(1000) NOT NULL,
+  display_order INT NOT NULL DEFAULT 0,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  show_desktop TINYINT(1) NOT NULL DEFAULT 1,
+  show_mobile TINYINT(1) NOT NULL DEFAULT 1,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_public_navigation_draft_menu_key (menu_key),
+  KEY ix_public_navigation_draft_order (display_order)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS public_navigation_draft_settings (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  setting_key VARCHAR(100) NOT NULL,
+  setting_value TEXT NULL,
+  updated_by BIGINT UNSIGNED NULL,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_public_navigation_draft_setting_key (setting_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS public_navigation_state (
+  id TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  draft_revision INT UNSIGNED NOT NULL DEFAULT 0,
+  published_version_id BIGINT UNSIGNED NULL,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  CONSTRAINT chk_public_navigation_single_state CHECK (id = 1)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
