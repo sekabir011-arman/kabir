@@ -60,7 +60,7 @@ import {
   Wind,
 } from "lucide-react";
 import { motion } from "motion/react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import AIAssistantPanel from "../components/AIAssistantPanel";
 import HistoryFeaturesPanel from "../components/HistoryFeatures";
@@ -857,6 +857,7 @@ function PrescriptionCard({
 export default function PatientProfile() {
   const searchParams = useSearch({ strict: false }) as {
     id?: string;
+    prescriptionId?: string;
     emergencyOnly?: boolean;
   };
   const navigate = useNavigate();
@@ -938,6 +939,17 @@ export default function PatientProfile() {
   const { data: observations = [] } = useGetObservationsByPatient(patientId);
   const { data: _encounters = [] } = useGetEncountersByPatient(patientId);
   const { data: _clinicalNotes = [] } = useGetClinicalNotesByPatient(patientId);
+
+  useEffect(() => {
+    if (!searchParams.prescriptionId) return;
+    const prescription = prescriptions.find(
+      (item) => String(item.id) === searchParams.prescriptionId,
+    );
+    if (prescription) {
+      setActiveTab("prescriptions");
+      setSelectedRx(prescription);
+    }
+  }, [prescriptions, searchParams.prescriptionId]);
 
   const updateMutation = useUpdatePatient();
   const createVisitMutation = useCreateVisit();

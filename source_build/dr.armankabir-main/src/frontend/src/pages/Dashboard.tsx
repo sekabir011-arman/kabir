@@ -1,23 +1,25 @@
+import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { ReactNode } from "react";
 import { useAdminAuth } from "../hooks/useAdminAuth";
+import { useDashboardSummary } from "../hooks/useDashboardSummary";
 import { useEmailAuth } from "../hooks/useEmailAuth";
 import type { StaffRole } from "../types";
+import RegistrarDashboard from "./RegistrarDashboard";
 import AdminDashboard from "./dashboards/AdminDashboard";
 import ConsultantDashboard from "./dashboards/ConsultantDashboard";
+import ContentAdminDashboard from "./dashboards/ContentAdminDashboard";
 import InternDashboard from "./dashboards/InternDashboard";
 import MedicalOfficerDashboard from "./dashboards/MedicalOfficerDashboard";
 import NurseDashboard from "./dashboards/NurseDashboard";
 import StaffDashboard from "./dashboards/StaffDashboard";
-import ContentAdminDashboard from "./dashboards/ContentAdminDashboard";
-import { useDashboardSummary } from "../hooks/useDashboardSummary";
-import { Card, CardContent } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import type { ReactNode } from "react";
 
 /**
  * Role router — reads the current user's role and renders the appropriate dashboard.
  * Admin (via useAdminAuth) → AdminDashboard
  * Consultant / doctor    → ConsultantDashboard
  * Medical Officer        → MedicalOfficerDashboard
+ * Registrar              → RegistrarDashboard
  * Intern Doctor          → InternDashboard
  * Nurse                  → NurseDashboard
  * Staff / Reception      → StaffDashboard
@@ -92,14 +94,16 @@ export default function Dashboard() {
     registrar: "Registrar",
   };
   switch (role) {
-    case "consultant_doctor":
     case "doctor":
+    case "consultant_doctor":
     case "assistant_professor":
     case "associate_professor":
     case "professor":
     case "assistant_registrar":
-    case "registrar":
       roleDashboard = <ConsultantDashboard roleTitle={designationLabels[role] ?? "Doctor"} />;
+      break;
+    case "registrar":
+      roleDashboard = <RegistrarDashboard />;
       break;
     case "medical_officer":
       roleDashboard = <MedicalOfficerDashboard />;

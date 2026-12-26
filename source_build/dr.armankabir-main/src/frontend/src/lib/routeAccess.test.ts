@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+	canAccessClinicalNavigationRoute,
 	getLoginDestination,
+	isClinicalNavigationRoute,
 	isInternalProtectedRoute,
 	isPublicLandingRoute,
 	isPublicWebsiteRoute,
@@ -23,6 +25,23 @@ describe("public and protected route boundaries", () => {
 	it("marks internal appointment management as protected", () => {
 		expect(isInternalProtectedRoute("/Staff/Appointments")).toBe(true);
 		expect(isInternalProtectedRoute("/Appointments")).toBe(false);
+	});
+
+	it("requires the server-authorized menu route for clinical pages", () => {
+		expect(isClinicalNavigationRoute("/EmergencyPrescription")).toBe(true);
+		expect(
+			canAccessClinicalNavigationRoute("/EmergencyPrescription", [
+				"/Patients",
+				"/EmergencyPrescription",
+			]),
+		).toBe(true);
+		expect(
+			canAccessClinicalNavigationRoute("/EmergencyPrescription", ["/Patients"]),
+		).toBe(false);
+		expect(
+			canAccessClinicalNavigationRoute("/Visit", ["/PatientProfile"]),
+		).toBe(true);
+		expect(canAccessClinicalNavigationRoute("/Unknown", [])).toBe(false);
 	});
 
 	it("preserves role-specific login destinations", () => {

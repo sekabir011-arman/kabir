@@ -27,6 +27,33 @@ export function isInternalProtectedRoute(pathname: string): boolean {
 	return pathname.startsWith("/Staff/");
 }
 
+const CLINICAL_ROUTE_MENU_PATH: Record<string, string> = {
+	"/Patients": "/Patients",
+	"/PatientProfile": "/PatientProfile",
+	"/Visit": "/PatientProfile",
+	"/Staff/Appointments": "/Staff/Appointments",
+	"/WardRound": "/WardRound",
+	"/BedManagement": "/BedManagement",
+	"/EmergencyPrescription": "/EmergencyPrescription",
+	"/InvestigationPayment": "/InvestigationPayment",
+	"/RegistrarDashboard": "/RegistrarDashboard",
+};
+
+export function isClinicalNavigationRoute(pathname: string): boolean {
+	return pathname in CLINICAL_ROUTE_MENU_PATH;
+}
+
+export function canAccessClinicalNavigationRoute(
+	pathname: string,
+	authorizedMenuRoutes: readonly string[],
+): boolean {
+	const requiredMenuRoute = CLINICAL_ROUTE_MENU_PATH[pathname];
+	return (
+		requiredMenuRoute !== undefined &&
+		authorizedMenuRoutes.includes(requiredMenuRoute)
+	);
+}
+
 export function getLoginDestination({
 	role,
 	isPatient,

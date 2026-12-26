@@ -19,6 +19,7 @@
 require_once __DIR__ . '/../database.php';
 require_once __DIR__ . '/../helpers.php';
 require_once __DIR__ . '/policy.php';
+require_once __DIR__ . '/clinical_role_permissions.php';
 
 // Auto-send security headers on every request
 sendSecurityHeaders();
@@ -414,128 +415,6 @@ function hasPermission(array $user, string $permission): bool {
             'archive_testimonials',
             'delete_testimonials',
         ],
-        'consultant_doctor' => [
-            'view_assigned_patients', 'view_all_patients',
-            'manage_patient_records',
-            'create_prescription', 'edit_prescription',
-            'submit_prescription', 'approve_prescription', 'issue_prescription',
-            'amend_prescription', 'cancel_prescription',
-            'view_appointments', 'manage_appointments',
-            'create_visit', 'edit_visit',
-            'order_investigations', 'view_results',
-            'finalize_diagnosis', 'admit_patient', 'discharge_patient',
-            'view_prescriptions', 'view_admissions', 'view_vitals',
-            'view_beds', 'view_staff_directory', 'complete_investigations',
-            'update_investigation_results',
-            'view_investigation_catalogue', 'order_investigations',
-            'view_investigation_orders', 'view_investigation_results',
-            'enter_investigation_results', 'verify_investigation_results',
-            'release_investigation_results', 'cancel_investigation_orders',
-            'collect_investigation_samples',
-        ],
-        'medical_officer' => [
-            'view_assigned_patients', 'view_all_patients',
-            'manage_patient_records',
-            'create_prescription', 'edit_prescription',
-            'issue_prescription', 'amend_prescription', 'cancel_prescription',
-            'view_appointments',
-            'create_visit', 'edit_visit',
-            'order_investigations', 'view_results',
-            'verify_vitals',
-            'view_prescriptions', 'view_admissions', 'view_vitals',
-            'view_staff_directory', 'complete_investigations',
-        ],
-        'assistant_registrar' => [
-            'view_assigned_patients',
-            'manage_patient_records',
-            'register_patient',
-            'create_prescription', 'edit_prescription',
-            'issue_prescription', 'amend_prescription', 'cancel_prescription',
-            'view_appointments',
-            'create_visit',
-            'order_investigations', 'view_results',
-            'verify_vitals',
-            'view_prescriptions', 'view_admissions', 'view_vitals',
-            'admit_patient',
-            'view_staff_directory', 'complete_investigations',
-        ],
-        'registrar' => [
-            'view_assigned_patients',
-            'manage_patient_records',
-            'register_patient',
-            'create_prescription', 'edit_prescription',
-            'issue_prescription', 'amend_prescription', 'cancel_prescription',
-            'view_appointments', 'manage_appointments',
-            'create_visit', 'edit_visit',
-            'order_investigations', 'view_results',
-            'verify_vitals',
-            'view_prescriptions', 'view_admissions', 'view_vitals',
-            'view_beds', 'view_staff_directory', 'complete_investigations',
-            'admit_patient', 'discharge_patient', 'manage_beds',
-        ],
-        'assistant_professor' => [
-            'view_assigned_patients', 'view_all_patients',
-            'manage_patient_records',
-            'create_prescription', 'edit_prescription',
-            'submit_prescription', 'approve_prescription', 'issue_prescription',
-            'amend_prescription', 'cancel_prescription',
-            'view_appointments', 'manage_appointments',
-            'create_visit', 'edit_visit',
-            'order_investigations', 'view_results',
-            'finalize_diagnosis', 'admit_patient', 'discharge_patient',
-            'view_prescriptions', 'view_admissions', 'view_vitals',
-            'view_beds', 'view_staff_directory', 'complete_investigations',
-            'update_investigation_results',
-        ],
-        'associate_professor' => [
-            'view_assigned_patients', 'view_all_patients',
-            'manage_patient_records',
-            'create_prescription', 'edit_prescription',
-            'submit_prescription', 'approve_prescription', 'issue_prescription',
-            'amend_prescription', 'cancel_prescription',
-            'view_appointments', 'manage_appointments',
-            'create_visit', 'edit_visit',
-            'order_investigations', 'view_results',
-            'finalize_diagnosis', 'admit_patient', 'discharge_patient',
-            'view_prescriptions', 'view_admissions', 'view_vitals',
-            'view_beds', 'view_staff_directory', 'complete_investigations',
-            'update_investigation_results',
-        ],
-        'professor' => [
-            'view_assigned_patients', 'view_all_patients',
-            'manage_patient_records',
-            'create_prescription', 'edit_prescription',
-            'submit_prescription', 'approve_prescription', 'issue_prescription',
-            'amend_prescription', 'cancel_prescription',
-            'view_appointments', 'manage_appointments',
-            'create_visit', 'edit_visit',
-            'order_investigations', 'view_results',
-            'finalize_diagnosis', 'admit_patient', 'discharge_patient',
-            'view_prescriptions', 'view_admissions', 'view_vitals',
-            'view_beds', 'view_staff_directory', 'complete_investigations',
-            'update_investigation_results',
-        ],
-        'intern_doctor' => [
-            'view_assigned_patients',
-            'create_prescription',
-            'edit_prescription', 'submit_prescription',
-            'view_appointments',
-            'create_visit',
-            'record_vitals',
-            'view_results',
-            'view_prescriptions', 'view_vitals', 'view_staff_directory',
-        ],
-        'nurse' => [
-            'view_assigned_patients',
-            'view_appointments',
-            'record_vitals',
-            'administer_medication',
-            'view_prescriptions',
-            'record_mar',
-            'create_handover',
-            'view_vitals', 'view_staff_directory',
-            'collect_investigation_samples', 'view_investigation_orders',
-        ],
         'staff' => [
             'view_patients',
             'register_patient',
@@ -583,26 +462,6 @@ function hasPermission(array $user, string $permission): bool {
             'create_appointment_invoice', 'record_appointment_payment',
             'apply_appointment_advance',
         ],
-        'doctor' => [
-            'view_assigned_patients', 'view_all_patients',
-            'manage_patient_records',
-            'create_prescription', 'edit_prescription',
-            'view_appointments', 'manage_appointments',
-            'create_visit', 'edit_visit',
-            'order_investigations', 'view_results',
-            'finalize_diagnosis',
-            'view_prescriptions', 'view_admissions', 'view_vitals',
-            'view_beds', 'view_staff_directory', 'complete_investigations',
-            'update_investigation_results',
-            'view_investigation_catalogue', 'view_investigation_orders',
-            'view_investigation_results', 'enter_investigation_results',
-            'verify_investigation_results', 'release_investigation_results',
-            'cancel_investigation_orders',
-            'create_referral',
-            'view_appointment_payment', 'view_appointment_fee',
-            'view_procedure_catalogue', 'view_procedure_orders',
-            'create_procedure_order', 'update_procedure_clinical_status',
-        ],
         'patient' => [
             'view_appointments', 'view_admissions', 'view_prescriptions',
             'view_vitals', 'view_results', 'view_investigation_results',
@@ -610,7 +469,13 @@ function hasPermission(array $user, string $permission): bool {
         ],
     ];
     
-    return in_array($permission, $permissions[$user['role']] ?? []);
+    $clinicalPermissions = clinicalRolePermissionDefaults();
+    $role = (string) ($user['role'] ?? '');
+    if (isset($clinicalPermissions[$role])) {
+        return in_array($permission, $clinicalPermissions[$role], true);
+    }
+
+    return in_array($permission, $permissions[$role] ?? [], true);
 }
 
 function requirePatientReadScope(array $user, int $patientId, string $permission): void {

@@ -31,9 +31,9 @@ import {
   loadEscalations,
 } from "../../components/NurseDueMeds";
 import { useEmailAuth } from "../../hooks/useEmailAuth";
-import type { Patient, VitalSigns } from "../../types";
 import { storage } from "../../lib/storageAdapter";
 import { appointmentService } from "../../services/appointments";
+import type { Patient, VitalSigns } from "../../types";
 
 interface LocalPatient extends Patient {
   registerNumber?: string;
@@ -147,6 +147,7 @@ function loadPendingDrafts(): DraftApprovalItem[] {
 function getRecentPrescriptions() {
   const results: Array<{
     id: string;
+    patientId: string;
     patientName: string;
     diagnosis: string;
     createdAt: string;
@@ -162,6 +163,7 @@ function getRecentPrescriptions() {
       for (const rx of arr) {
         results.push({
           id: String(rx.id ?? ""),
+          patientId: String(rx.patientId ?? ""),
           patientName: String(rx.patientName ?? "Unknown"),
           diagnosis: String(rx.diagnosis ?? "—"),
           createdAt: String(rx.createdAt ?? ""),
@@ -425,7 +427,7 @@ export default function ConsultantDashboard({ roleTitle = "Consultant Doctor" }:
           </p>
         </div>
         <Badge className="bg-indigo-100 text-indigo-800 border-indigo-200 text-xs px-3 py-1">
-          Consultant
+          {roleTitle}
         </Badge>
       </div>
 
@@ -541,9 +543,13 @@ export default function ConsultantDashboard({ roleTitle = "Consultant Doctor" }:
                         onClick={() =>
                           navigate({
                             to: "/PatientProfile",
-                            search: { id: d.patientId },
+                            search: {
+                              id: d.patientId,
+                              prescriptionId: d.id,
+                            },
                           })
                         }
+                        disabled={!d.patientId || !d.id}
                         data-ocid={`consultant.pending_approval.review.${idx + 1}`}
                       >
                         <Eye className="w-3 h-3" /> Review
@@ -1057,9 +1063,21 @@ export default function ConsultantDashboard({ roleTitle = "Consultant Doctor" }:
           ) : (
             <div className="divide-y divide-border">
               {recentRx.map((rx) => (
-                <div
+                <button
+                  type="button"
                   key={rx.id}
-                  className="py-2.5 flex items-center justify-between gap-3"
+                  className="w-full py-2.5 flex items-center justify-between gap-3 text-left hover:bg-muted/40 disabled:cursor-not-allowed disabled:opacity-60"
+                  onClick={() =>
+                    navigate({
+                      to: "/PatientProfile",
+                      search: {
+                        id: rx.patientId,
+                        prescriptionId: rx.id,
+                      },
+                    })
+                  }
+                  disabled={!rx.patientId || !rx.id}
+                  aria-label={`Open ${rx.patientName}'s prescription details`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
@@ -1090,7 +1108,7 @@ export default function ConsultantDashboard({ roleTitle = "Consultant Doctor" }:
                         : "—"}
                     </span>
                   </div>
-                </div>
+                </button>
               ))}
             </div>
           )}

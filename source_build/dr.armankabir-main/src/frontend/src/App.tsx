@@ -49,11 +49,14 @@ import {
   saveRegistry,
 } from "./hooks/useAdminSave";
 import { EmailAuthProvider, useEmailAuth, useInactivityTimer } from "./hooks/useEmailAuth";
+import { useNavigation } from "./hooks/useNavigation";
 import { LanguageProvider } from "./i18n/LanguageProvider";
 import LanguageSelector from "./i18n/LanguageSelector";
 import { canAccessAdminPath, getAdminPrincipal } from "./lib/adminAccess";
 import {
+  canAccessClinicalNavigationRoute,
   getLoginDestination,
+  isClinicalNavigationRoute,
   isInternalProtectedRoute,
   isPublicLandingRoute,
   isPublicWebsiteRoute,
@@ -189,8 +192,68 @@ function RootLayoutComponent() {
       </Layout>
     );
   }
+  if (
+    currentDoctor &&
+    currentDoctor.role !== "patient" &&
+    isClinicalNavigationRoute(pathname)
+  ) {
+    return (
+      <ClinicalNavigationGuard pathname={pathname} pageName={currentPageName} />
+    );
+  }
   return (
     <Layout currentPageName={currentPageName}>
+      <Outlet />
+    </Layout>
+  );
+}
+
+function ClinicalNavigationGuard({
+  pathname,
+  pageName,
+}: {
+  pathname: string;
+  pageName: string;
+}) {
+  const navigation = useNavigation();
+  if (navigation.isLoading) {
+    return (
+      <Layout currentPageName={pageName}>
+        <output className="block p-6 text-sm text-muted-foreground">
+          Checking clinical access…
+        </output>
+      </Layout>
+    );
+  }
+  if (navigation.isError) {
+    return (
+      <Layout currentPageName="Access check unavailable">
+        <div className="m-6 rounded-md border border-destructive/30 p-4" role="alert">
+          Clinical access could not be verified.{" "}
+          <button
+            type="button"
+            className="underline"
+            onClick={() => void navigation.refetch()}
+          >
+            Try again
+          </button>
+        </div>
+      </Layout>
+    );
+  }
+  const authorizedRoutes =
+    navigation.data?.sections.flatMap((section) =>
+      section.items.map((item) => item.route),
+    ) ?? [];
+  if (!canAccessClinicalNavigationRoute(pathname, authorizedRoutes)) {
+    return (
+      <Layout currentPageName="Access restricted">
+        <AdminAccessDenied />
+      </Layout>
+    );
+  }
+  return (
+    <Layout currentPageName={pageName}>
       <Outlet />
     </Layout>
   );

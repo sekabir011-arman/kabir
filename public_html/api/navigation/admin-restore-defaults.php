@@ -13,9 +13,29 @@ try {
     if (!is_readable($sqlFile)) {
         errorResponse('Navigation defaults migration is unavailable.', 500);
     }
+    $clinicalDefaultsSql = file_get_contents(__DIR__ . '/002_clinical_navigation.sql');
+    if (!is_string($clinicalDefaultsSql) || trim($clinicalDefaultsSql) === '') {
+        errorResponse('Clinical navigation defaults migration is unavailable.', 500);
+    }
 
     $db->beginTransaction();
+    foreach (array_filter(array_map('trim', explode(';', $clinicalDefaultsSql))) as $statement) {
+        if ($statement !== '') {
+            $db->exec($statement);
+        }
+    }
+
     $sectionDefaults = [
+        'clinical_overview' => ['Clinical Overview', 10],
+        'patients' => ['Patients', 20],
+        'opd_appointments' => ['OPD & Appointments', 30],
+        'ipd_admissions' => ['IPD & Admissions', 40],
+        'prescriptions' => ['Prescriptions', 50],
+        'clinical_records' => ['Clinical Records', 60],
+        'investigations' => ['Investigations', 70],
+        'ward_medication' => ['Ward & Medication', 80],
+        'reports' => ['Reports', 90],
+        'profile' => ['My Profile', 100],
         'workspace' => ['My Workspace', 10],
         'clinical_care' => ['Clinical Care', 20],
         'learning_tools' => ['Learning & Tools', 30],
@@ -32,14 +52,15 @@ try {
     }
 
     $items = [
-        ['dashboard', 'Dashboard', '/Dashboard', 'layout-dashboard', 'workspace', 10, null],
-        ['patients', 'My Patients', '/Patients', 'users', 'workspace', 20, 'view_assigned_patients|view_all_patients|register_patient|view_patients'],
-        ['appointments', 'Appointment Management', '/Staff/Appointments', 'calendar-days', 'workspace', 30, 'view_appointments'],
-        ['bed_management', 'Admission & Bed Management', '/BedManagement', 'bed-double', 'workspace', 40, 'view_beds|manage_beds|view_admissions|admit_patient'],
-        ['clinical_records', 'Patient Records', '/PatientProfile', 'clipboard-list', 'clinical_care', 10, 'view_assigned_patients|view_all_patients|view_patients|manage_patient_records'],
-        ['ward_round', 'Ward Round', '/WardRound', 'activity', 'clinical_care', 20, 'view_assigned_patients|view_all_patients|view_patients|view_admissions'],
-        ['prescriptions', 'Prescriptions', '/EmergencyPrescription', 'file-text', 'clinical_care', 30, 'create_prescription|edit_prescription|view_prescriptions'],
-        ['investigations', 'Investigations', '/InvestigationPayment', 'flask-conical', 'clinical_care', 40, 'view_results|order_investigations|complete_investigations|update_investigation_results'],
+        ['dashboard', 'Dashboard', '/Dashboard', 'layout-dashboard', 'clinical_overview', 10, null],
+        ['patients', 'My Patients', '/Patients', 'users', 'patients', 10, 'view_assigned_patients|view_all_patients|register_patient|view_patients'],
+        ['appointments', 'Appointment Management', '/Staff/Appointments', 'calendar-days', 'opd_appointments', 10, 'view_appointments'],
+        ['bed_management', 'Bed Management', '/BedManagement', 'bed-double', 'ipd_admissions', 10, 'view_beds|manage_beds|view_admissions|admit_patient'],
+        ['clinical_records', 'Patient Records', '/PatientProfile', 'clipboard-list', 'clinical_records', 10, 'view_assigned_patients|view_all_patients|view_patients|manage_patient_records'],
+        ['ward_round', 'Ward Round', '/WardRound', 'activity', 'ward_medication', 10, 'view_assigned_patients|view_all_patients|view_patients|view_admissions'],
+        ['prescriptions', 'Prescriptions', '/EmergencyPrescription', 'file-text', 'prescriptions', 10, 'create_prescription|edit_prescription|view_prescriptions'],
+        ['investigations', 'Investigations', '/InvestigationPayment', 'flask-conical', 'investigations', 10, 'view_results|order_investigations|complete_investigations|update_investigation_results'],
+        ['registrar_dashboard', 'Admissions & Discharge', '/RegistrarDashboard', 'bed-double', 'ipd_admissions', 20, 'view_admissions'],
         ['medical_calculators', 'Medical Calculators', '/MedicalCalculators', 'calculator', 'learning_tools', 10, null],
         ['payments', 'Payments', '/OutstandingBalances', 'wallet', 'administration', 10, 'view_finances|view_all_finances|manage_finances'],
         ['appointment_payment', 'Appointment Payment', '/AppointmentPayment', 'credit-card', 'administration', 11, 'process_payments|manage_finances'],
@@ -48,7 +69,6 @@ try {
         ['total_income', 'Total Income', '/TotalIncome', 'wallet', 'administration', 14, 'view_finances|view_all_finances|manage_finances'],
         ['staff', 'Staff', '/Staff', 'stethoscope', 'administration', 20, 'view_staff_directory'],
         ['audit_log', 'Audit Log', '/AuditLog', 'shield-check', 'administration', 30, 'view_audit_logs'],
-        ['registrar_dashboard', 'Registrar Dashboard', '/RegistrarDashboard', 'users', 'administration', 40, 'view_admissions|view_all_patients'],
         ['settings', 'Settings', '/Settings', 'settings', 'administration', 50, 'manage_settings'],
     ];
 

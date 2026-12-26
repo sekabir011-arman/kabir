@@ -19,6 +19,17 @@ try {
     foreach ($statements as $statement) {
         if ($statement !== '') $db->exec($statement);
     }
+    $rbacSqlFile = __DIR__ . '/../auth/002_central_rbac.sql';
+    $rbacSql = file_get_contents($rbacSqlFile);
+    if (!is_string($rbacSql) || trim($rbacSql) === '') {
+        throw new RuntimeException('Central RBAC migration file is unavailable.');
+    }
+    foreach (array_filter(array_map(
+        'trim',
+        preg_split('/;\s*(?:\r?\n|$)/', $rbacSql) ?: []
+    )) as $statement) {
+        if ($statement !== '') $db->exec($statement);
+    }
     $chamberSqlFile = __DIR__ . '/../doctor-profiles/002_chambers.sql';
     $chamberSql = file_get_contents($chamberSqlFile);
     if (!is_string($chamberSql) || trim($chamberSql) === '') {
@@ -33,10 +44,26 @@ try {
     if (!is_string($navigationSql) || trim($navigationSql) === '') {
         throw new RuntimeException('Navigation migration file is unavailable.');
     }
+    $navigationItemsExisted = (int) $db->query(
+        "SELECT COUNT(*) FROM information_schema.tables
+         WHERE table_schema=DATABASE() AND table_name='app_navigation_items'"
+    )->fetchColumn() > 0;
     foreach (array_filter(array_map('trim', explode(';', $navigationSql))) as $statement) {
+        if ($navigationItemsExisted
+            && preg_match('/^INSERT\s+INTO\s+app_navigation_(?:sections|items)\b/i', $statement)) {
+            continue;
+        }
         if ($statement !== '') {
             $db->exec($statement);
         }
+    }
+    $clinicalNavigationSqlFile = __DIR__ . '/../navigation/002_clinical_navigation.sql';
+    $clinicalNavigationSql = file_get_contents($clinicalNavigationSqlFile);
+    if (!is_string($clinicalNavigationSql) || trim($clinicalNavigationSql) === '') {
+        throw new RuntimeException('Clinical navigation migration file is unavailable.');
+    }
+    foreach (array_filter(array_map('trim', explode(';', $clinicalNavigationSql))) as $statement) {
+        if ($statement !== '') $db->exec($statement);
     }
     $wardRoundSqlFile = __DIR__ . '/../ward-round/001_ward_round.sql';
     $wardRoundSql = file_get_contents($wardRoundSqlFile);
@@ -257,6 +284,52 @@ try {
     );
     foreach ($permissions as $key => $module) {
         $insertPermission->execute([':key'=>$key,':module'=>$module,':description'=>'Central administration permission']);
+    }
+
+    $rolePermissionInsert = $db->prepare(
+        'INSERT IGNORE INTO admin_role_permissions (role_id, permission_id)
+         VALUES (:role_id, :permission_id)'
+    );
+    $findRole = $db->prepare(
+        'SELECT id FROM admin_roles WHERE slug=:slug AND is_active=1'
+    );
+    $findPermission = $db->prepare(
+        'SELECT id FROM admin_permissions WHERE key_name=:key AND is_active=1'
+    );
+    foreach (clinicalRolePermissionDefaults() as $roleSlug => $rolePermissions) {
+        $findRole->execute([':slug' => $roleSlug]);
+        $roleId = (int) $findRole->fetchColumn();
+        if ($roleId === 0) {
+            throw new RuntimeException('Missing active clinical role: ' . $roleSlug);
+        }
+
+        foreach ($rolePermissions as $permission) {
+            $module = match (true) {
+                str_contains($permission, 'patient') => 'Patients',
+                str_contains($permission, 'appointment') => 'Appointments',
+                str_contains($permission, 'prescription'),
+                str_contains($permission, 'medication') => 'Prescriptions',
+                str_contains($permission, 'investigation') => 'Investigations',
+                str_contains($permission, 'admission'),
+                str_contains($permission, 'bed') => 'Admissions',
+                str_contains($permission, 'vital') => 'Vitals',
+                str_contains($permission, 'procedure') => 'Procedures',
+                default => 'Clinical',
+            };
+            $insertPermission->execute([
+                ':key' => $permission,
+                ':module' => $module,
+                ':description' => 'Default clinical role permission',
+            ]);
+            $findPermission->execute([':key' => $permission]);
+            $permissionId = (int) $findPermission->fetchColumn();
+            if ($permissionId > 0) {
+                $rolePermissionInsert->execute([
+                    ':role_id' => $roleId,
+                    ':permission_id' => $permissionId,
+                ]);
+            }
+        }
     }
 
     $assignments = [

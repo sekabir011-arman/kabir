@@ -375,6 +375,7 @@ function doctorRoles(): array {
     return [
         'doctor','consultant_doctor','medical_officer','intern_doctor',
         'assistant_professor','associate_professor','professor',
+        'assistant_registrar','registrar',
     ];
 }
 

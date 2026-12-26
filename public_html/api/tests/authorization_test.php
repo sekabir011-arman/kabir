@@ -10,14 +10,21 @@ if (!in_array($tree, ['main', 'nested'], true)) {
 
 $mainPolicy = dirname(__DIR__) . '/auth/policy.php';
 $nestedMiddleware = dirname(__DIR__, 2) . '/public_html/api/auth/middleware.php';
+$clinicalRolePermissions = dirname(__DIR__) . '/auth/clinical_role_permissions.php';
 if (!is_file($mainPolicy)) {
     fwrite(STDERR, "Authorization policy not found.\n");
+    exit(1);
+}
+if (!is_file($clinicalRolePermissions)) {
+    fwrite(STDERR, "Clinical role permission defaults not found.\n");
     exit(1);
 }
 if ($tree === 'nested' && !is_file($nestedMiddleware)) {
     fwrite(STDERR, "Nested middleware not found.\n");
     exit(1);
 }
+
+require_once $clinicalRolePermissions;
 
 if (!function_exists('errorResponse')) {
     function errorResponse(string $message, int $statusCode = 400, mixed $errors = null): void {
@@ -46,14 +53,11 @@ if (!function_exists('hasPermission')) {
                 'manage_hero_section',
             ],
             'admin_content' => ['manage_homepage_content'],
-            'medical_officer' => [
-                'view_assigned_patients', 'view_all_patients',
-                'manage_patient_records', 'create_visit', 'edit_visit',
-                'record_vitals', 'order_investigations', 'view_results',
-            ],
         ];
 
-        return in_array($permission, $permissions[$user['role']] ?? [], true);
+        $rolePermissions = clinicalRolePermissionDefaults();
+        return in_array($permission, $permissions[$user['role']] ?? [], true)
+            || in_array($permission, $rolePermissions[$user['role']] ?? [], true);
     }
 }
 
@@ -110,6 +114,15 @@ $superAdmin = ['id' => 1, 'role' => 'super_admin', 'session_type' => 'admin_cont
 $systemAdmin = ['id' => 1, 'role' => 'admin', 'session_type' => 'user'];
 $rbacAdmin = ['id' => 3, 'role' => 'admin', 'session_type' => 'admin_content', 'rbac_account_type' => 'admin_account'];
 $clinicalUser = ['id' => 2, 'role' => 'medical_officer', 'session_type' => 'user'];
+$consultantDoctor = ['id' => 8, 'role' => 'consultant_doctor', 'session_type' => 'user'];
+$doctor = ['id' => 11, 'role' => 'doctor', 'session_type' => 'user'];
+$assistantProfessor = ['id' => 3, 'role' => 'assistant_professor', 'session_type' => 'user'];
+$associateProfessor = ['id' => 9, 'role' => 'associate_professor', 'session_type' => 'user'];
+$professor = ['id' => 10, 'role' => 'professor', 'session_type' => 'user'];
+$internDoctor = ['id' => 4, 'role' => 'intern_doctor', 'session_type' => 'user'];
+$nurse = ['id' => 5, 'role' => 'nurse', 'session_type' => 'user'];
+$registrar = ['id' => 6, 'role' => 'registrar', 'session_type' => 'user'];
+$assistantRegistrar = ['id' => 7, 'role' => 'assistant_registrar', 'session_type' => 'user'];
 
 check(isSessionRoleConsistent($contentAdmin), 'Content Admin session identity is accepted.');
 check(isSessionRoleConsistent($superAdmin), 'Super Admin role is accepted on an administrator session.');
@@ -124,7 +137,34 @@ check(!hasPermission($contentAdmin, 'view_all_patients'), 'Content Admin cannot 
 check(hasPermission($systemAdmin, 'manage_settings'), 'Full System Admin retains system settings permission.');
 check(hasPermission($systemAdmin, 'manage_hero_section'), 'Full System Admin can manage the Hero section.');
 check(hasPermission($clinicalUser, 'view_assigned_patients'), 'Clinical role retains assigned-patient access.');
+check(!hasPermission($clinicalUser, 'view_all_patients'), 'Medical Officers remain limited to assigned patients.');
+check(hasPermission($assistantProfessor, 'view_assigned_patients'), 'Assistant Professors retain assigned-patient access.');
+check(!hasPermission($assistantProfessor, 'view_all_patients'), 'Assistant Professors cannot view all patients by default.');
+check(hasPermission($assistantProfessor, 'approve_prescription'), 'Assistant Professors can approve intern prescriptions.');
+check(!hasPermission($assistantProfessor, 'manage_users'), 'Assistant Professors are not granted administrator permissions.');
+check(!hasPermission($assistantProfessor, 'manage_settings'), 'Assistant Professors are not granted system settings access.');
+check(!hasPermission($assistantProfessor, 'view_audit_logs'), 'Assistant Professors are not granted unrestricted audit log access.');
+check(hasPermission($consultantDoctor, 'view_all_patients'), 'Consultant Doctors retain all-patient access.');
+check(hasPermission($doctor, 'view_all_patients'), 'Doctors retain all-patient access.');
+check(hasPermission($associateProfessor, 'approve_prescription'), 'Associate Professors can approve intern prescriptions.');
+check(!hasPermission($associateProfessor, 'view_all_patients'), 'Associate Professors remain limited to assigned patients.');
+check(hasPermission($professor, 'approve_prescription'), 'Professors can approve intern prescriptions.');
+check(!hasPermission($professor, 'view_all_patients'), 'Professors remain limited to assigned patients.');
+check(hasPermission($internDoctor, 'view_prescriptions'), 'Intern Doctors can view prescription records.');
+check(!hasPermission($internDoctor, 'approve_prescription'), 'Intern Doctors cannot approve prescriptions.');
+check(hasPermission($nurse, 'record_vitals'), 'Nurses can record vitals.');
+check(!hasPermission($nurse, 'create_prescription'), 'Nurses cannot prescribe medication.');
+check(hasPermission($registrar, 'view_all_patients'), 'Registrars retain their all-patient access.');
+check(!hasPermission($assistantRegistrar, 'view_all_patients'), 'Assistant Registrars remain limited to assigned patients.');
 check(!hasPermission($clinicalUser, 'manage_users'), 'Clinical role is not granted staff administration.');
+foreach ([
+    $doctor, $consultantDoctor, $assistantProfessor, $associateProfessor, $professor,
+    $clinicalUser, $internDoctor, $nurse, $assistantRegistrar, $registrar,
+] as $clinicalRole) {
+    check(hasPermission($clinicalRole, 'view_assigned_patients'), 'Clinical roles can access assigned patients.');
+    check(hasPermission($clinicalRole, 'view_appointments'), 'Clinical roles retain appointment visibility.');
+    check(hasPermission($clinicalRole, 'view_prescriptions'), 'Clinical roles retain prescription viewing.');
+}
 
 $_SERVER['SCRIPT_NAME'] = '/api/frontpage/save.php';
 authorizeApiEndpoint($contentAdmin);
@@ -137,6 +177,12 @@ check(currentApiEndpoint() === 'content/about-admin.php', 'Content Admin can acc
 $_SERVER['SCRIPT_NAME'] = '/api/content/clinic-page-admin.php';
 authorizeApiEndpoint($contentAdmin);
 check(currentApiEndpoint() === 'content/clinic-page-admin.php', 'Content Admin can access clinic page management.');
+
+$_SERVER['SCRIPT_NAME'] = '/api/prescriptions/list.php';
+authorizeApiEndpoint($assistantProfessor);
+$_SERVER['SCRIPT_NAME'] = '/api/admissions/list.php';
+authorizeApiEndpoint($assistantProfessor);
+check(currentApiEndpoint() === 'admissions/list.php', 'Assistant Professor has authorized admission read access.');
 
 $contentDeniedResponse = runScenario($tree, 'content-admin-denied-child');
 check(str_contains($contentDeniedResponse, 'HTTP_STATUS=403'), 'Content Admin receives HTTP 403 for staff APIs.');
