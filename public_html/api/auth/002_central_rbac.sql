@@ -95,11 +95,13 @@ JOIN admin_permissions p ON p.id = rp.permission_id AND p.key_name = 'manage_ann
 DELETE ur
 FROM user_roles ur
 LEFT JOIN users u ON u.id = ur.user_id
-LEFT JOIN admin_roles r ON r.id = ur.role_id AND r.slug = u.role
+LEFT JOIN admin_roles r ON r.id = ur.role_id
+  AND r.slug COLLATE utf8mb4_unicode_ci = u.role COLLATE utf8mb4_unicode_ci
 WHERE u.id IS NULL OR r.id IS NULL;
 
 INSERT IGNORE INTO user_roles (user_id, role_id)
 SELECT u.id, r.id
 FROM users u
-JOIN admin_roles r ON r.slug = u.role
+JOIN admin_roles r
+  ON r.slug COLLATE utf8mb4_unicode_ci = u.role COLLATE utf8mb4_unicode_ci
 WHERE u.role IS NOT NULL;

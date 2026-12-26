@@ -12,6 +12,7 @@ $sqlFile = __DIR__ . '/001_central_admin.sql';
 $sql = file_get_contents($sqlFile);
 if (!is_string($sql) || trim($sql) === '') errorResponse('Admin migration file is unavailable.', 500);
 
+$migrationPhase = 'central admin schema';
 try {
     $db = Database::getInstance();
     $statements = array_filter(array_map('trim', explode(';', $sql)));
@@ -24,6 +25,7 @@ try {
     if (!is_string($rbacSql) || trim($rbacSql) === '') {
         throw new RuntimeException('Central RBAC migration file is unavailable.');
     }
+    $migrationPhase = 'central RBAC migration';
     foreach (array_filter(array_map(
         'trim',
         preg_split('/;\s*(?:\r?\n|$)/', $rbacSql) ?: []
@@ -35,6 +37,7 @@ try {
     if (!is_string($chamberSql) || trim($chamberSql) === '') {
         throw new RuntimeException('Doctor chamber migration file is unavailable.');
     }
+    $migrationPhase = 'doctor chamber migration';
     foreach (array_filter(array_map('trim', preg_split('/;\s*(?:\r?\n|$)/', $chamberSql) ?: [])) as $statement) {
         if ($statement !== '') $db->exec($statement);
     }
@@ -44,12 +47,15 @@ try {
     if (!is_string($navigationSql) || trim($navigationSql) === '') {
         throw new RuntimeException('Navigation migration file is unavailable.');
     }
-    $navigationItemsExisted = (int) $db->query(
+    $migrationPhase = 'base navigation migration';
+    $navigationItemsTableExists = (int) $db->query(
         "SELECT COUNT(*) FROM information_schema.tables
          WHERE table_schema=DATABASE() AND table_name='app_navigation_items'"
     )->fetchColumn() > 0;
+    $navigationItemsPopulated = $navigationItemsTableExists
+        && (int) $db->query('SELECT COUNT(*) FROM app_navigation_items')->fetchColumn() > 0;
     foreach (array_filter(array_map('trim', explode(';', $navigationSql))) as $statement) {
-        if ($navigationItemsExisted
+        if ($navigationItemsPopulated
             && preg_match('/^INSERT\s+INTO\s+app_navigation_(?:sections|items)\b/i', $statement)) {
             continue;
         }
@@ -62,6 +68,7 @@ try {
     if (!is_string($clinicalNavigationSql) || trim($clinicalNavigationSql) === '') {
         throw new RuntimeException('Clinical navigation migration file is unavailable.');
     }
+    $migrationPhase = 'clinical navigation migration';
     foreach (array_filter(array_map('trim', explode(';', $clinicalNavigationSql))) as $statement) {
         if ($statement !== '') $db->exec($statement);
     }
@@ -70,6 +77,7 @@ try {
     if (!is_string($wardRoundSql) || trim($wardRoundSql) === '') {
         throw new RuntimeException('Ward Round migration file is unavailable.');
     }
+    $migrationPhase = 'ward round migration';
     foreach (array_filter(array_map('trim', explode(';', $wardRoundSql))) as $statement) {
         if ($statement !== '') {
             $db->exec($statement);
@@ -80,11 +88,27 @@ try {
     if (!is_string($appointmentPaymentSql) || trim($appointmentPaymentSql) === '') {
         throw new RuntimeException('Appointment Payment migration file is unavailable.');
     }
+    $migrationPhase = 'appointment payment migration';
     $appointmentPaymentStatements = preg_split('/;\s*(?:\r?\n|$)/', $appointmentPaymentSql) ?: [];
     foreach ($appointmentPaymentStatements as $statement) {
         $statement = trim($statement);
-        if ($statement !== '' && stripos($statement, 'DELIMITER') === false) {
+        if (preg_match(
+            '/^CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+appointment_(?:fee_config|financial_links)\b/i',
+            $statement
+        )) {
             $db->exec($statement);
+        }
+    }
+    $appointmentColumns = [
+        'fee_snapshot' => 'DECIMAL(12,2) NULL',
+        'fee_category' => 'VARCHAR(32) NULL',
+        'fee_config_id' => 'INT UNSIGNED NULL',
+        'currency' => "VARCHAR(8) NOT NULL DEFAULT 'BDT'",
+    ];
+    $existingAppointmentColumns = $db->query("SHOW COLUMNS FROM appointments")->fetchAll(PDO::FETCH_COLUMN);
+    foreach ($appointmentColumns as $column => $definition) {
+        if (!in_array($column, $existingAppointmentColumns, true)) {
+            $db->exec("ALTER TABLE appointments ADD COLUMN {$column} {$definition}");
         }
     }
     $procedureSqlFile = __DIR__ . '/../procedures/migration.sql';
@@ -92,6 +116,7 @@ try {
     if (!is_string($procedureSql) || trim($procedureSql) === '') {
         throw new RuntimeException('Procedure migration file is unavailable.');
     }
+    $migrationPhase = 'procedure migration';
     foreach (array_filter(array_map('trim', preg_split('/;\s*(?:\r?\n|$)/', $procedureSql) ?: [])) as $statement) {
         if ($statement !== '') $db->exec($statement);
     }
@@ -100,6 +125,7 @@ try {
     if (!is_string($otherPaymentSql) || trim($otherPaymentSql) === '') {
         throw new RuntimeException('Other Payment migration file is unavailable.');
     }
+    $migrationPhase = 'other payment migration';
     foreach (array_filter(array_map('trim', preg_split('/;\s*(?:\r?\n|$)/', $otherPaymentSql) ?: [])) as $statement) {
         if ($statement !== '') $db->exec($statement);
     }
@@ -108,6 +134,7 @@ try {
     if (!is_string($staffSql) || trim($staffSql) === '') {
         throw new RuntimeException('Staff migration file is unavailable.');
     }
+    $migrationPhase = 'staff migration';
     foreach (array_filter(array_map('trim', preg_split('/;\s*(?:\r?\n|$)/', $staffSql) ?: [])) as $statement) {
         if ($statement !== '') $db->exec($statement);
     }
@@ -116,17 +143,48 @@ try {
     if (!is_string($auditSql) || trim($auditSql) === '') {
         throw new RuntimeException('Audit migration file is unavailable.');
     }
-    foreach (array_filter(array_map('trim', preg_split('/;\s*(?:\r?\n|$)/', $auditSql) ?: [])) as $statement) {
-        if ($statement !== '' && stripos($statement, 'DELIMITER') === false) $db->exec($statement);
+    $migrationPhase = 'audit migration';
+    $auditColumns = [
+        'actor_role' => 'VARCHAR(64) NULL',
+        'module' => 'VARCHAR(64) NULL',
+        'result' => "VARCHAR(32) NOT NULL DEFAULT 'success'",
+        'request_id' => 'VARCHAR(128) NULL',
+        'appointment_id' => 'INT UNSIGNED NULL',
+        'invoice_id' => 'INT UNSIGNED NULL',
+        'payment_id' => 'INT UNSIGNED NULL',
+        'metadata' => 'TEXT NULL',
+    ];
+    $existingAuditColumns = $db->query("SHOW COLUMNS FROM audit_logs")->fetchAll(PDO::FETCH_COLUMN);
+    foreach ($auditColumns as $column => $definition) {
+        if (!in_array($column, $existingAuditColumns, true)) {
+            $db->exec("ALTER TABLE audit_logs ADD COLUMN {$column} {$definition}");
+        }
+    }
+    $auditIndexes = [
+        'idx_audit_created' => '(created_at)',
+        'idx_audit_user_created' => '(user_id,created_at)',
+        'idx_audit_module_created' => '(module,created_at)',
+        'idx_audit_action_created' => '(action,created_at)',
+        'idx_audit_patient_created' => '(patient_id,created_at)',
+        'idx_audit_entity' => '(entity_type,entity_id)',
+        'idx_audit_result' => '(result)',
+    ];
+    $existingAuditIndexes = $db->query("SHOW INDEX FROM audit_logs")->fetchAll(PDO::FETCH_COLUMN, 2);
+    foreach ($auditIndexes as $index => $columns) {
+        if (!in_array($index, $existingAuditIndexes, true)) {
+            $db->exec("ALTER TABLE audit_logs ADD INDEX {$index} {$columns}");
+        }
     }
     $overviewSqlFile = __DIR__ . '/../patients/overview-migration.sql';
     $overviewSql = file_get_contents($overviewSqlFile);
     if (!is_string($overviewSql) || trim($overviewSql) === '') {
         throw new RuntimeException('Patient Overview migration file is unavailable.');
     }
+    $migrationPhase = 'patient overview migration';
     foreach (array_filter(array_map('trim', preg_split('/;\s*(?:\r?\n|$)/', $overviewSql) ?: [])) as $statement) {
         if ($statement !== '' && stripos($statement, 'ALTER TABLE') === false) $db->exec($statement);
     }
+    $migrationPhase = 'prescription schema';
     $prescriptionColumns = [
         'status' => "VARCHAR(32) NOT NULL DEFAULT 'issued'",
         'source_type' => "VARCHAR(32) NOT NULL DEFAULT 'opd'",
@@ -161,6 +219,7 @@ try {
             $db->exec("ALTER TABLE prescriptions ADD COLUMN {$column} {$definition}");
         }
     }
+    $migrationPhase = 'medication schema';
     $medicationColumns = [
         'generic_name' => 'VARCHAR(255) NULL',
         'strength' => 'VARCHAR(100) NULL',
@@ -181,6 +240,7 @@ try {
             $db->exec("ALTER TABLE prescription_medications ADD COLUMN {$column} {$definition}");
         }
     }
+    $migrationPhase = 'prescription event table';
     $db->exec("
         CREATE TABLE IF NOT EXISTS prescription_events (
             id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -196,6 +256,7 @@ try {
             KEY idx_prescription_events_created (created_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     ");
+    $migrationPhase = 'medication administration table';
     $db->exec("
         CREATE TABLE IF NOT EXISTS medication_administrations (
             id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -222,6 +283,7 @@ try {
     ");
     $itemColumns = $db->query("SHOW COLUMNS FROM app_navigation_items")->fetchAll(PDO::FETCH_COLUMN);
     if (!in_array('visibility_mode', $itemColumns, true)) {
+        $migrationPhase = 'navigation visibility column';
         $db->exec(
             "ALTER TABLE app_navigation_items
              ADD COLUMN visibility_mode VARCHAR(32) NOT NULL DEFAULT 'permission'
@@ -229,6 +291,7 @@ try {
         );
     }
 
+    $migrationPhase = 'central permission registry and clinical defaults';
     $permissions = [
         'view_admins'=>'System','create_admin'=>'System','edit_admin'=>'System','manage_roles'=>'System','manage_permissions'=>'System',
         'manage_users'=>'System','manage_settings'=>'System','manage_navigation'=>'System','view_audit_logs'=>'System','manage_sessions'=>'System',
@@ -296,6 +359,7 @@ try {
     $findPermission = $db->prepare(
         'SELECT id FROM admin_permissions WHERE key_name=:key AND is_active=1'
     );
+    $migrationPhase = 'clinical role permission grants';
     foreach (clinicalRolePermissionDefaults() as $roleSlug => $rolePermissions) {
         $findRole->execute([':slug' => $roleSlug]);
         $roleId = (int) $findRole->fetchColumn();
@@ -340,6 +404,7 @@ try {
         'finance_admin' => ['view_finance','manage_payments','issue_refunds','view_financial_reports','view_appointments'],
         'medical_education_admin' => ['manage_classroom','manage_courses','manage_lessons','manage_quizzes','upload_video','publish_video','archive_video','manage_recommendations'],
     ];
+    $migrationPhase = 'administrative role permission grants';
     foreach ($assignments as $roleSlug=>$keys) {
         $roleStmt=$db->prepare('SELECT id FROM admin_roles WHERE slug=:slug');
         $roleStmt->execute([':slug'=>$roleSlug]);
@@ -353,16 +418,20 @@ try {
                 ->execute([':role'=>$roleId,':permission'=>$permissionId]);
         }
     }
+    $migrationPhase = 'role permission cleanup';
     $db->exec(
         "DELETE rp FROM admin_role_permissions rp
          JOIN admin_roles r ON r.id=rp.role_id AND r.slug IN ('super_admin','content_admin')
          JOIN admin_permissions p ON p.id=rp.permission_id AND p.key_name='manage_announcements'"
     );
 
-    $db->commit();
+    $migrationPhase = 'finalizing migration';
+    if ($db->inTransaction()) {
+        $db->commit();
+    }
     successResponse(['migrated'=>true], 'Central administration schema migration completed');
 } catch (Throwable $e) {
     if ($db->inTransaction()) $db->rollBack();
-    error_log('Central admin migration failed: '.$e->getMessage());
+    error_log('Central admin migration failed during ' . $migrationPhase . ': ' . $e->getMessage());
     errorResponse('Could not migrate central administration schema.',500);
 }

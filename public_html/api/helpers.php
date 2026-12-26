@@ -580,7 +580,7 @@ function logAudit(
                 $safePatientId = $patientId;
             }
         }
-        $sanitizeMetadata = static function (mixed $value): mixed {
+        $sanitizeMetadata = static function (mixed $value) use (&$sanitizeMetadata): mixed {
             if (is_array($value)) {
                 $blocked = [
                     'password', 'password_hash', 'token', 'session_token', 'csrf_token',
