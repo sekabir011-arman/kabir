@@ -42,6 +42,7 @@ VALUES
   ('view_audit_logs', 'System', 'View audit logs'),
   ('manage_audit', 'System', 'Manage audit configuration'),
   ('manage_sessions', 'System', 'Manage account sessions'),
+  ('manage_hero_section', 'Website', 'Manage and publish the homepage Hero section'),
   ('manage_patient_accounts', 'Patients', 'Manage patient accounts'),
   ('view_staff', 'Staff', 'View staff accounts'),
   ('create_staff', 'Staff', 'Create staff accounts'),
@@ -54,11 +55,18 @@ SELECT r.id, p.id
 FROM admin_roles r
 CROSS JOIN admin_permissions p
 WHERE r.slug = 'super_admin'
-  AND p.key_name <> 'manage_announcements';
+  AND p.key_name IN (
+    'view_admins', 'create_admin', 'edit_admin', 'manage_users',
+    'manage_roles', 'manage_permissions', 'manage_settings',
+    'manage_navigation', 'view_audit_logs', 'manage_audit',
+    'manage_sessions', 'manage_patient_accounts', 'view_staff',
+    'create_staff', 'edit_staff', 'deactivate_staff',
+    'manage_announcements', 'manage_hero_section'
+  );
 
 DELETE rp
 FROM admin_role_permissions rp
-JOIN admin_roles r ON r.id = rp.role_id AND r.slug = 'super_admin'
+JOIN admin_roles r ON r.id = rp.role_id AND r.slug = 'content_admin'
 JOIN admin_permissions p ON p.id = rp.permission_id AND p.key_name = 'manage_announcements';
 
 INSERT IGNORE INTO super_admin_bootstrap_lock (id, account_id) VALUES (1, NULL);

@@ -72,6 +72,14 @@ class Database {
             } catch (\Throwable $e) {
                 // Log error but don't expose details to client
                 error_log('Database initialization failed: ' . $e->getMessage());
+                $scriptPath = str_replace(
+                    '\\',
+                    '/',
+                    (string) ($_SERVER['SCRIPT_NAME'] ?? $_SERVER['PHP_SELF'] ?? '')
+                );
+                if (!str_contains($scriptPath, '/api/')) {
+                    throw new RuntimeException('Database connection failed.', 0, $e);
+                }
                 require_once __DIR__ . '/response.php';
                 Response::error('Database connection failed', 500);
             }

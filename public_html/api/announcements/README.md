@@ -15,7 +15,7 @@ The site already uses `homepage_announcements`; do not create a second announcem
 2. In phpMyAdmin, select the application's database and import `002_announcement_lifecycle.sql` once. It adds the lifecycle columns and index in place, retains announcement rows, backfills existing published items, and updates the central permission grants.
 3. Deploy the updated PHP API and frontend files.
 4. Alternatively, an authenticated Administrator can run the existing `POST /api/announcements/migrate.php` endpoint with the application's CSRF token. The endpoint is not public and is idempotent.
-5. Verify the public feed and the Administrator-only management page. Requests from Content Admin and non-administrator roles to management endpoints must return HTTP 403.
+5. Verify the public feed and the authorized-administrator management page. Super Admin, System Admin, and Administrator can manage announcements; Content Admin and other non-administrator roles must receive HTTP 403.
 
 Scheduling is evaluated by the API using `start_at` and `expires_at`; no cron job is required. Public browsers store dismissal preferences only—the API remains the source of announcement content.
 

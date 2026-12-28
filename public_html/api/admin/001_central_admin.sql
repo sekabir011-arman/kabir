@@ -79,16 +79,17 @@ INSERT IGNORE INTO admin_roles (name, slug, description, is_system) VALUES
 
 INSERT IGNORE INTO admin_permissions (key_name, module_name, description) VALUES
  ('manage_navigation', 'System', 'Manage centralized sidebar and navigation configuration'),
+ ('manage_hero_section', 'Website', 'Manage and publish the homepage Hero section'),
  ('manage_announcements', 'Website', 'Manage homepage announcements');
 
 INSERT IGNORE INTO admin_role_permissions (role_id, permission_id)
 SELECT r.id, p.id
 FROM admin_roles r
 CROSS JOIN admin_permissions p
-WHERE r.slug IN ('system_admin', 'admin')
-  AND p.key_name = 'manage_announcements';
+WHERE r.slug IN ('super_admin', 'system_admin', 'admin')
+  AND p.key_name IN ('manage_announcements', 'manage_hero_section');
 
 DELETE rp
 FROM admin_role_permissions rp
-JOIN admin_roles r ON r.id = rp.role_id AND r.slug = 'super_admin'
+JOIN admin_roles r ON r.id = rp.role_id AND r.slug = 'content_admin'
 JOIN admin_permissions p ON p.id = rp.permission_id AND p.key_name = 'manage_announcements';

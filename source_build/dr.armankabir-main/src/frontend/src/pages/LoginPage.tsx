@@ -218,7 +218,6 @@ export default function LoginPage() {
           <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
             <div className="flex gap-2 border-b">
               {(["signin", "signup", "forgot"] as Mode[]).map((item) => (
-                (item !== "signup" || portal !== "admin" || false) &&
                 <button
                   key={item}
                   type="button"
@@ -246,6 +245,19 @@ export default function LoginPage() {
                 <button type="submit" disabled={loading} className="h-11 w-full rounded-md bg-blue-700 px-4 font-semibold text-white disabled:opacity-60">
                   {loading ? "Signing in..." : "Sign In"}
                 </button>
+                {portal === "admin" && (
+                  <div className="border-t border-slate-200 pt-4 text-sm">
+                    <a
+                      href="/setup/super-admin/"
+                      className="font-semibold text-blue-700 underline hover:text-blue-900"
+                    >
+                      First-time Super Admin setup
+                    </a>
+                    <p className="mt-1 text-slate-500">
+                      Owner-only setup protected by cPanel Directory Privacy.
+                    </p>
+                  </div>
+                )}
               </form>
             )}
 

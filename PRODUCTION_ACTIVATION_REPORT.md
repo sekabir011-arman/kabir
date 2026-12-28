@@ -60,10 +60,13 @@ and `RBAC_TEST_REPORT.md`.
 
 - Separate administrator, staff/doctor, patient, and student login paths
   already exist; do not replace them with a parallel auth system.
-- A token-protected, idempotent Super Admin bootstrap service exists. Other
-  account APIs accept passwords supplied during account creation; the demo
-  seeder is the only inspected flow that generates random temporary passwords
-  and writes a private credential register.
+- A one-password Super Admin installer now uses the existing administrator
+  authentication and RBAC tables. It creates the generated account, role
+  assignment, permissions, audit entry, and permanent install marker in one
+  transaction. cPanel deployment and database integration still need testing.
+- Other account APIs accept passwords supplied during account creation; the
+  demo seeder is the only inspected flow that generates random temporary
+  passwords and writes a private credential register.
 - A repository-wide first-login password-change requirement was not found.
   The current account/login contract needs a coordinated schema, API,
   middleware, and UI change before temporary passwords can be treated as
@@ -71,9 +74,10 @@ and `RBAC_TEST_REPORT.md`.
 - Production accounts must be created only from owner-approved identities.
   No real names, patient contact details, database credentials, or passwords
   were supplied, and no production accounts were created.
-- The public `setup.php` page and bootstrap API are token-protected in source,
-  but the installer page still resides under `public_html`; deployment
-  hardening/removal or a reviewed CLI-only bootstrap is still required.
+- The former public `setup.php` page and token bootstrap endpoint have been
+  removed. The current installer resides under `public_html/setup/super-admin`
+  and must be protected with cPanel Directory Privacy, verified on the host,
+  and removed after setup.
 
 ## Findings and changes made
 

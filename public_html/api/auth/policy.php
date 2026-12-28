@@ -280,7 +280,11 @@ function authorizeApiEndpoint(array $user): void {
 
     $required = $rules[$endpoint] ?? null;
     if ($required === ['system_admin']) {
-        if ($role !== 'admin' || ($user['session_type'] ?? '') !== 'user') {
+        $isLegacySystemAdmin = $role === 'admin'
+            && ($user['session_type'] ?? '') === 'user';
+        $isContentSystemAdmin = in_array($role, ['super_admin', 'system_admin'], true)
+            && ($user['session_type'] ?? '') === 'admin_content';
+        if (!$isLegacySystemAdmin && !$isContentSystemAdmin) {
             errorResponse('Access denied. Full System Admin access is required.', 403);
         }
         return;

@@ -1,64 +1,104 @@
-# Initial Super Admin provisioning
+# Create the first Super Admin in cPanel
 
-The initial account is created by PHP after the central schema and role seeds
-have been imported. SQL contains no account password or password hash.
+The first-run form asks only for a password and confirmation. The application
+generates the username and creates the account using the existing administrator
+tables and login system.
 
-## Protected server configuration
+## Before opening the installer
 
-Set these values in cPanel's server environment configuration, or in the
-external `.env` file one directory above `public_html` (the location read by
-`public_html/config.php`):
+1. Configure the application's database connection and `JWT_SECRET` in the
+   protected server configuration outside `public_html`.
+2. Make sure the administrator tables, `super_admin` role, permissions, session
+   tables, audit table, and installation-lock table are present.
+   - For a **new, empty database**, import `database/initial_schema.sql` into
+     that database using phpMyAdmin.
+   - For an **existing database**, back it up and apply
+     `public_html/api/auth/004_super_admin_bootstrap.sql` after the central
+     administrator tables exist. Never import the fresh-install schema over
+     production data.
+3. In cPanel, use **Security → Directory Privacy** to password-protect
+   `public_html/setup/super-admin`. The installer refuses requests unless
+   cPanel's directory protection is active. Use HTTPS.
 
-```ini
-SUPER_ADMIN_USERNAME=arman@gmail.com
-SUPER_ADMIN_PASSWORD=<installer-chosen-password>
-SUPER_ADMIN_BOOTSTRAP_TOKEN=<temporary-random-install-token>
-```
+The Directory Privacy login is the owner-only gate; it is separate from the
+installer form, which asks only for the Super Admin password and confirmation.
+This prevents an anonymous visitor from claiming the first account.
 
-Enter the project owner's password directly in cPanel's protected environment
-configuration; do not send it in chat or commit it. Set a non-empty password.
-Do not put these
-values in the repository, `public_html/env.json`, frontend variables, or SQL.
-Keep the `.env` file readable only by the application account.
+## Create the account
 
-## cPanel installation sequence
+1. On the login page, select **Admin** and choose **First-time Super Admin
+   setup**, or visit `https://your-domain.example/setup/super-admin/` directly.
+   Pass the cPanel Directory Privacy login when prompted.
+2. Review the owner-only health report. It checks the PHP runtime, configured
+   HTTPS/API origin, MySQL connectivity, required tables/columns/indexes,
+   authentication/session schema, application foreign keys, role and
+   permission definitions, migration ledger, frontend routes/assets, upload
+   storage, and optional email configuration. Diagnostic output omits
+   credentials and personal data.
+3. Select **Run browser-to-API checks**. This sends safe GET requests to
+   module endpoints, fetches the website root, and sends HEAD requests to
+   deployed frontend assets. Public endpoints must return successful JSON
+   matching the component's expected response shape. Protected endpoints must
+   return a JSON authentication/authorization response; those responses prove
+   the route is reachable, not that its authenticated data operation works.
+   The server recomputes checks and requires a recent, CSRF-protected browser
+   verification before it enables account creation.
+4. Enter a password of at least 12 characters, confirm it, and select **Create
+   Super Admin**.
+5. Save the generated username shown once, for example `superadmin_001`.
+   Existing usernames are skipped, so a later available suffix is used if
+   needed. No deliverable email address or personal name is required. If a
+   legacy schema requires a non-null email value, the installer uses a reserved
+   `.invalid` address that cannot receive mail; it is not a verified contact.
+6. Select the administrator login link, or visit
+   `https://your-domain.example/login?portal=admin`, and sign in with the
+   generated username and password. The existing login flow creates the normal
+   session and opens `/Admin`. Verify the dashboard and each protected module
+   needed by the deployment; the installer cannot authenticate as the new
+   administrator or exercise protected reads/writes before account creation.
+7. After confirming login, delete `public_html/setup/super-admin/` in cPanel
+   File Manager. The database installation lock remains permanent even if the
+   page or its configuration is later restored.
 
-1. Create the database and application database user in cPanel.
-2. Review and import the application's validated central schema. The
-   administrator tables and role/permission seeds are in
-   `database/initial_schema.sql`; for an existing database, apply
-   `public_html/api/auth/004_super_admin_bootstrap.sql` after the prerequisite
-   central RBAC tables exist.
-3. Configure the database settings, `JWT_SECRET`, and the three
-   `SUPER_ADMIN_*` values above on the server.
-4. Open `/setup.php` over HTTPS, enter only the temporary installation token,
-   and submit. The installer will stop without changes if an existing locked
-   Super Admin has a different configured username.
-   The PHP process reads the configured username and password server-side,
-   hashes the password with `password_hash()`, inserts the account and role in
-   a transaction, and verifies the inserted hash, active state, approval
-   status, role, and required Super Admin permissions before committing.
-5. Continue to `/login?portal=admin` and sign in using the configured initial
-   username and password. The login API verifies the hash with
-   `password_verify()` and returns the role from the central role assignment.
-6. After verification, remove `SUPER_ADMIN_BOOTSTRAP_TOKEN` from server
-   configuration. In cPanel File Manager, then remove `public_html/setup.php`
-   (or deny public access to it); keep the API endpoint protected and confirm
-   it returns 403 without the token. Keep the Super Admin username/password
-   protected; update the password through the authenticated password-change
-   workflow if needed.
+The password is hashed with PHP's `password_hash()` and is never stored in
+plaintext, returned by the installer, or written to the audit event. The
+username and password are not needed in `.env`; remove any old
+`SUPER_ADMIN_USERNAME`, `SUPER_ADMIN_PASSWORD`, or
+`SUPER_ADMIN_BOOTSTRAP_TOKEN` values from server configuration.
 
-The setup step is idempotent. Once the singleton installation marker has an
-account ID, reruns verify that account and its role/status without changing its
-password. A missing schema/role/permission, username collision, inactive
-account, or failed verification stops installation and is logged without
-recording credentials.
+## Safety and errors
 
-## Current schema validation limitation
+- The backend validates password length and confirmation; browser validation is
+  only a convenience.
+- CSRF protection, secure PHP sessions, HTTPS checks, and per-IP rate limiting
+  protect installation requests.
+- Account creation, role assignment, approved permissions, audit record, and
+  permanent install marker are committed in one database transaction. Any
+  failure rolls the transaction back.
+- A database row lock prevents concurrent requests from creating duplicate
+  Super Admins. If a Super Admin already exists, the page displays
+  **“Super Admin is already installed. Initial setup is disabled.”** and
+  reveals no account details.
+- If readiness checks fail, do not insert an account manually. Confirm the
+  database selection and apply the reviewed schema or migration; the page
+  intentionally does not display SQL errors or internal paths.
+- A missing canonical `super_admin` role, permission mappings, or lock row are
+  safe metadata repairs performed inside the account-creation transaction.
+  The installer does not create users for testing, change passwords, replay
+  arbitrary migrations, or modify patient, appointment, prescription, or
+  financial records.
+- The legacy `schema_migrations` table is not a complete DDL migration
+  registry. The report validates required schema effects directly and marks
+  the incomplete history as a warning; it does not claim every migration is
+  recorded or applied.
+- The protected health endpoint works only before installation and returns
+  HTTP 410 once the permanent lock is set. Remove the entire protected
+  installer directory after use. Authenticated dashboard and module operations
+  remain unverified until you sign in and test them as the new administrator.
 
-The repository's `database/INITIAL_SCHEMA_VALIDATION_REPORT.md` records that
-the full application schema has not been imported into a disposable
-MariaDB/MySQL instance. Its related reports also identify unresolved core
-schema compatibility concerns. Therefore this provisioning flow cannot certify
-that a complete fresh Hospital Management System deployment is ready until the
-full central schema has been independently validated for the target database.
+The repository checks establish only the results shown by the protected
+deployment report. They do not establish production acceptance until the
+installer has run against the intended host/database, the generated login has
+been tested, and the Super Admin dashboard and required authenticated module
+operations have been verified. Never test this installer against a live
+database until its schema and deployment have been reviewed.

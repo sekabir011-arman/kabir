@@ -76,7 +76,12 @@ function requireMethod(string ...$methods): void {
 
 // ─── Rate Limiting ─────────────────────────────────────────────────────────
 
-function checkRateLimit(string $identifier = '', int $maxAttempts = 100, int $windowSeconds = 60): void {
+function checkRateLimit(
+    string $identifier = '',
+    int $maxAttempts = 100,
+    int $windowSeconds = 60,
+    bool $respondWithJson = true
+): bool {
     if (empty($identifier)) {
         $identifier = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
     }
@@ -88,20 +93,29 @@ function checkRateLimit(string $identifier = '', int $maxAttempts = 100, int $wi
     $rateLimitDir = __DIR__ . '/../../server-data/ratelimit';
     if (!is_dir($rateLimitDir) && !@mkdir($rateLimitDir, 0750, true) && !is_dir($rateLimitDir)) {
         error_log('Rate limiter storage directory could not be created.');
-        errorResponse('Rate limiting is temporarily unavailable.', 503);
+        if ($respondWithJson) {
+            errorResponse('Rate limiting is temporarily unavailable.', 503);
+        }
+        return false;
     }
 
     $file = $rateLimitDir . '/' . md5($identifier) . '.json';
     $handle = @fopen($file, 'c+');
     if ($handle === false) {
         error_log('Rate limiter counter could not be opened.');
-        errorResponse('Rate limiting is temporarily unavailable.', 503);
+        if ($respondWithJson) {
+            errorResponse('Rate limiting is temporarily unavailable.', 503);
+        }
+        return false;
     }
 
     if (!flock($handle, LOCK_EX)) {
         fclose($handle);
         error_log('Rate limiter counter could not be locked.');
-        errorResponse('Rate limiting is temporarily unavailable.', 503);
+        if ($respondWithJson) {
+            errorResponse('Rate limiting is temporarily unavailable.', 503);
+        }
+        return false;
     }
 
     $retryAfter = null;
@@ -145,16 +159,24 @@ function checkRateLimit(string $identifier = '', int $maxAttempts = 100, int $wi
 
     if ($storageError !== null) {
         error_log('Rate limiter storage error: ' . $storageError->getMessage());
-        errorResponse('Rate limiting is temporarily unavailable.', 503);
+        if ($respondWithJson) {
+            errorResponse('Rate limiting is temporarily unavailable.', 503);
+        }
+        return false;
     }
     if ($retryAfter !== null) {
         header('Retry-After: ' . $retryAfter);
-        errorResponse('Rate limit exceeded. Try again later.', 429, [
-            'retry_after' => $retryAfter,
-            'limit' => $maxAttempts,
-            'window' => $windowSeconds,
-        ]);
+        if ($respondWithJson) {
+            errorResponse('Rate limit exceeded. Try again later.', 429, [
+                'retry_after' => $retryAfter,
+                'limit' => $maxAttempts,
+                'window' => $windowSeconds,
+            ]);
+        }
+        return false;
     }
+
+    return true;
 }
 
 // ─── Auth / Database Error Logging ──────────────────────────────────────────

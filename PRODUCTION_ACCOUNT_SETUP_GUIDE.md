@@ -18,9 +18,6 @@ DB_NAME=<production database>
 DB_USER=<production database user>
 DB_PASS=<production database password>
 JWT_SECRET=<independently generated secret>
-SUPER_ADMIN_USERNAME=<owner-approved username>
-SUPER_ADMIN_PASSWORD=<owner-approved bootstrap password>
-SUPER_ADMIN_BOOTSTRAP_TOKEN=<one-time random bootstrap token>
 DEMO_MODE=false
 ```
 
@@ -36,21 +33,16 @@ environment variables. Do not commit or upload the file.
 3. Confirm the required RBAC, doctor, patient, staff, and classroom tables.
 4. Disable public access to phpMyAdmin and remove bundled `public_html/phpmyadmin`
    from the deployment package.
-5. Remove `public_html/setup.php` after bootstrap.
+5. Protect `public_html/setup/super-admin/` with cPanel Directory Privacy before
+   first-run provisioning, and remove that directory after setup.
 
 ## Create the first Super Administrator
 
-1. Set `SUPER_ADMIN_USERNAME`, `SUPER_ADMIN_PASSWORD`, and
-   `SUPER_ADMIN_BOOTSTRAP_TOKEN` in protected server configuration.
-2. POST to `/api/auth/bootstrap_super_admin.php` with
-   `X-Bootstrap-Token: <one-time-random-token>`.
-3. Do not include the password in the HTTP request body or application logs.
-4. Verify the bootstrap response reports `created=true` or `created=false`.
-5. Remove `SUPER_ADMIN_BOOTSTRAP_TOKEN` immediately after a successful run.
-6. Sign in at `/login?portal=admin`.
-
-Repeated bootstrap runs verify the locked account and do not overwrite its
-password or another account.
+1. Follow [the cPanel Super Admin installation guide](database/SUPER_ADMIN_INSTALLATION.md).
+2. The installer asks only for a password and confirmation; cPanel Directory
+   Privacy is the separate owner-only access gate.
+3. Keep the generated username shown by the installer, then sign in at
+   `/login?portal=admin`.
 
 ## Create remaining accounts
 

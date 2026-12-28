@@ -291,10 +291,6 @@ function hasPermission(array $user, string $permission): bool {
         'settings.manage' => 'manage_settings',
     ];
     $permission = $permissionAliases[$permission] ?? $permission;
-    if ($permission === 'manage_announcements' && ($user['role'] ?? '') === 'super_admin') {
-        return false;
-    }
-
     try {
         $db = Database::getInstance();
         $accountType = (string) ($user['rbac_account_type'] ?? (

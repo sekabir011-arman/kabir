@@ -12,8 +12,8 @@ require_once __DIR__ . '/../auth/middleware.php';
 require_once __DIR__ . '/../response.php';
 require_once __DIR__ . '/../database.php';
 
-// Only 'admin' (users table) and 'admin_content' (admin_accounts) may install schema.
-$currentUser = requireRole(['admin', 'admin_content']);
+// Only authorized administrative accounts may install schema.
+$currentUser = requireRole(['admin', 'admin_content', 'super_admin', 'system_admin', 'administrator']);
 
 $db = Database::getInstance();
 

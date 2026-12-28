@@ -1158,7 +1158,7 @@ SELECT r.id, p.id
 FROM admin_roles r
 CROSS JOIN admin_permissions p
 WHERE r.slug = 'super_admin'
-  AND p.key_name <> 'manage_announcements';
+;
 
 INSERT IGNORE INTO admin_role_permissions (role_id, permission_id)
 SELECT r.id, p.id
@@ -3008,16 +3008,6 @@ CREATE TABLE IF NOT EXISTS medication_administrations (
 -- patient_record_access_audit
 CREATE TABLE IF NOT EXISTS patient_record_access_audit (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, patient_id BIGINT UNSIGNED NOT NULL, doctor_profile_id BIGINT UNSIGNED NULL, actor_user_id BIGINT UNSIGNED NULL, grant_id BIGINT UNSIGNED NULL, request_id BIGINT UNSIGNED NULL, action VARCHAR(48) NOT NULL, resource_type VARCHAR(48) NULL, resource_id BIGINT UNSIGNED NULL, outcome VARCHAR(24) NOT NULL, details_json JSON NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (id), KEY idx_record_access_audit_patient_time (patient_id,created_at), KEY idx_record_access_audit_doctor_time (doctor_profile_id,created_at), KEY idx_record_access_audit_grant (grant_id,created_at), CONSTRAINT fk_record_access_audit_patient FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE RESTRICT, CONSTRAINT fk_record_access_audit_doctor FOREIGN KEY (doctor_profile_id) REFERENCES doctor_profiles(id) ON DELETE SET NULL, CONSTRAINT fk_record_access_audit_user FOREIGN KEY (actor_user_id) REFERENCES users(id) ON DELETE SET NULL, CONSTRAINT fk_record_access_audit_grant FOREIGN KEY (grant_id) REFERENCES patient_record_access_grants(id) ON DELETE SET NULL, CONSTRAINT fk_record_access_audit_request FOREIGN KEY (request_id) REFERENCES patient_record_access_requests(id) ON DELETE SET NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Super Administrator bootstrap lock
-CREATE TABLE IF NOT EXISTS super_admin_bootstrap_lock (
-  id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
-  account_id BIGINT UNSIGNED NULL,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  UNIQUE KEY ux_super_admin_bootstrap_account (account_id),
-  CONSTRAINT fk_super_admin_bootstrap_account
-    FOREIGN KEY (account_id) REFERENCES admin_accounts(id) ON DELETE RESTRICT
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 -- Administrator access requests
 CREATE TABLE IF NOT EXISTS admin_access_requests (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -3228,4 +3218,31 @@ CREATE TABLE IF NOT EXISTS public_navigation_state (
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   CONSTRAINT chk_public_navigation_single_state CHECK (id = 1)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Demo environment marker and reset support
+CREATE TABLE IF NOT EXISTS demo_markers (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  table_name VARCHAR(128) NOT NULL,
+  record_id BIGINT UNSIGNED NOT NULL,
+  demo_key VARCHAR(191) NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_demo_markers_record (table_name, record_id),
+  UNIQUE KEY uq_demo_markers_key (demo_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS demo_seed_runs (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  action VARCHAR(32) NOT NULL,
+  status VARCHAR(32) NOT NULL DEFAULT 'success',
+  records_created INT UNSIGNED NOT NULL DEFAULT 0,
+  records_updated INT UNSIGNED NOT NULL DEFAULT 0,
+  error_summary TEXT NULL,
+  executed_by VARCHAR(191) NULL,
+  credential_file_status VARCHAR(32) NOT NULL DEFAULT 'not_generated',
+  started_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  finished_at DATETIME NULL,
+  PRIMARY KEY (id),
+  KEY ix_demo_seed_runs_status_time (status, started_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

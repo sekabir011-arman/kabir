@@ -23,10 +23,10 @@ INSERT IGNORE INTO admin_role_permissions (role_id, permission_id)
 SELECT r.id, p.id
 FROM admin_roles r
 CROSS JOIN admin_permissions p
-WHERE r.slug IN ('system_admin', 'admin')
+WHERE r.slug IN ('super_admin', 'system_admin', 'admin')
   AND p.key_name = 'manage_announcements';
 
 DELETE rp
 FROM admin_role_permissions rp
-JOIN admin_roles r ON r.id = rp.role_id AND r.slug IN ('super_admin', 'content_admin')
+JOIN admin_roles r ON r.id = rp.role_id AND r.slug = 'content_admin'
 JOIN admin_permissions p ON p.id = rp.permission_id AND p.key_name = 'manage_announcements';
