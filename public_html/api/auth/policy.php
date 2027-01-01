@@ -65,6 +65,12 @@ function authorizeApiEndpoint(array $user): void {
         errorResponse('Legacy administrator roles are disabled. Use the canonical Super Admin session.', 403);
     }
 
+    if ($endpoint === 'upload/index.php'
+        && in_array((string) getParam('sub_dir', 'general'), ['frontpage', 'website', 'videos'], true)
+        && !isCanonicalSuperAdmin($user)) {
+        errorResponse('Only the canonical Super Admin can upload public website content.', 403);
+    }
+
     if (($user['session_type'] ?? '') === 'admin_content') {
         if ($role !== 'super_admin') {
             errorResponse('Ordinary administrator accounts cannot access administration APIs.', 403);

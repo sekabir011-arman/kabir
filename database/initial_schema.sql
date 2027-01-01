@@ -1205,6 +1205,7 @@ VALUES
   ('manage_sessions', 'System', 'Manage account sessions'),
   ('manage_announcements', 'Website', 'Manage homepage announcements'),
   ('manage_hero_section', 'Website', 'Manage and publish the homepage Hero section'),
+  ('manage_homepage_content', 'Website', 'Manage homepage and approved public website content'),
   ('manage_patient_accounts', 'Patients', 'Manage patient accounts'),
   ('view_staff', 'Staff', 'View staff accounts'),
   ('create_staff', 'Staff', 'Create staff accounts'),
@@ -1217,13 +1218,6 @@ FROM admin_roles r
 CROSS JOIN admin_permissions p
 WHERE r.slug = 'super_admin'
 ;
-
-INSERT IGNORE INTO admin_role_permissions (role_id, permission_id)
-SELECT r.id, p.id
-FROM admin_roles r
-CROSS JOIN admin_permissions p
-WHERE r.slug IN ('system_admin', 'admin')
-  AND p.key_name IN ('manage_announcements', 'manage_hero_section');
 
 INSERT IGNORE INTO super_admin_bootstrap_lock (id, account_id) VALUES (1, NULL);
 

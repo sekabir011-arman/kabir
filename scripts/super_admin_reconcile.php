@@ -38,7 +38,10 @@ $superAccounts = $db->query(
      JOIN admin_account_roles ar
        ON ar.account_type = 'admin_account' AND ar.account_id = a.id
      JOIN admin_roles r ON r.id = ar.role_id
-     WHERE r.slug = 'super_admin' AND r.is_active = 1
+     WHERE r.slug = 'super_admin'
+       AND r.is_active = 1
+       AND a.is_active = 1
+       AND a.approval_status = 'approved'
      ORDER BY a.id"
 )->fetchAll(PDO::FETCH_ASSOC);
 

@@ -14,7 +14,8 @@
 
 ### SQL consolidation
 
-- The only application SQL file remaining is [initial_schema.sql](/workspaces/kabir/database/initial_schema.sql).
+- [initial_schema.sql](/workspaces/kabir/database/initial_schema.sql) is the canonical fresh-install schema.
+- [006_super_admin_canonical.sql](/workspaces/kabir/public_html/api/auth/006_super_admin_canonical.sql) is the additive upgrade for existing installations; it does not replace the canonical schema.
 - The canonical schema now defines 154 application tables, including demo markers, paid-video purchases/grants/progress, and public content/navigation tables.
 - 49 duplicate, rollback, reconciliation, lifecycle, and historical SQL files were removed from `public_html/api` and `database`.
 - Legacy migration runner endpoints now return canonical-schema compatibility responses instead of loading deleted SQL.
@@ -32,7 +33,8 @@ The repository-wide implementation was expanded beyond the initial session repai
   - administrator account, role, permission, audit, migration, and staff-management APIs;
   - staff/doctor approval and role reassignment.
 - Ordinary administrator role assignment and administrator access-request approval now return `409`; activation of ordinary administrator accounts is disabled.
-- Migration SQL that granted homepage/announcement permissions to ordinary administrator roles was changed to grant only `super_admin`.
+- Homepage, Hero, and announcement permissions are registered and granted only to `super_admin`; grants to other roles are removed by the upgrade migration.
+- Legacy staff-role administrator sessions are directed away from the obsolete in-memory admin dashboard and to the canonical Super Admin portal.
 
 ### Authentication and canonical identity
 
@@ -48,10 +50,12 @@ The repository-wide implementation was expanded beyond the initial session repai
   - start the PHP session before calling `session_regenerate_id(true)`.
 - Updated [admin_verify.php](/workspaces/kabir/public_html/api/auth/admin_verify.php) to reject a non-canonical or conflicting Super Admin session.
 - Updated central permission checks so administrator accounts receive permissions only from canonical RBAC grants. Legacy administrator-role fallbacks no longer grant administrator sessions.
+- Public website media uploads now require the canonical Super Admin at the API policy layer; staff permission overrides cannot authorize uploads to `frontpage`, `website`, or `videos`.
 
 ### Canonical account reconciliation
 
 Added [006_super_admin_canonical.sql](/workspaces/kabir/public_html/api/auth/006_super_admin_canonical.sql). It is additive and does not delete account rows or arbitrary role assignments.
+It creates the bootstrap lock table if absent, registers the public-content permission, removes only the three website-management grants from non-Super-Admin roles, grants those permissions to Super Admin, and links the lock only when exactly one active, approved Super Admin assignment exists. Conflicts remain unchanged for manual review.
 
 Added [super_admin_reconcile.php](/workspaces/kabir/scripts/super_admin_reconcile.php) with preview and apply modes. It:
 - requires exactly one active Super Admin assignment;
@@ -78,8 +82,12 @@ The invalid original was a 49798-byte binary with a malformed WOFF2 header; it w
 2. The login and verification paths accepted a role label without proving it was the bootstrap-locked canonical account.
 3. Permission fallback logic allowed legacy role-name mappings to grant access even when central RBAC did not grant the permission.
 4. Ordinary administrator role assignment and status APIs existed, but database reconciliation was not protected by a single canonical lock.
-5. Public content used `manage_homepage_content` permission checking; the migration now registers and grants it in the central permission registry, with Super Admin bypass based on lock identity.
+5. The public-content permission was missing from the central registry even though related website APIs check it. The schema and upgrade now register it; website mutations still require canonical Super Admin authorization.
 6. The deployed Plus Jakarta Sans font was corrupt; a valid copy existed in `assets.backup.1784571807/fonts`.
+7. Public-content locking, versioning, and validation helpers were accidentally declared inside the boolean-cleaning helper. The write handlers called those functions before they had been declared, causing About and Clinic page mutations to fail.
+8. The fresh-install schema granted homepage and Hero permissions to ordinary administrator roles and omitted `manage_homepage_content` from the permission registry.
+9. The reconciliation preview counted active role assignments without requiring the associated account to be active and approved.
+10. Public media uploads relied on a permission check that could be satisfied by a per-user override; website media now uses the canonical Super Admin policy gate.
 
 ## 3. Authentication bug report
 
@@ -104,10 +112,10 @@ The invalid original was a 49798-byte binary with a malformed WOFF2 header; it w
 
 ### `/api/content/about-admin.php`
 
-- The endpoint already uses `publicContentAdmin() -> requirePermission('manage_homepage_content')`.
+- The endpoint uses `publicContentAdmin() -> requireSuperAdmin()` and requires CSRF validation for writes.
 - It does not require a doctor/staff session.
-- Canonical Super Admin access is now checked against the bootstrap lock and central RBAC.
-- Save, reload, preview, publish, and version-history operations remain independent from the separate clinic-page publishing workflow.
+- The content helpers are now declared at file scope, so draft save, publish, and restore can reach their locking and validation logic.
+- The separate Clinic page workflow uses the same corrected helpers and remains independent from Homepage About.
 
 ## 4. Database safety and reconciliation
 
@@ -115,13 +123,10 @@ Before applying account changes:
 
 1. Create and verify a complete database backup, including binary data and audit tables.
 2. Set production DB environment variables or the protected `.env`; do not overwrite it.
-3. Preview the reconciliation:
+3. Apply the reviewed additive metadata migration to the intended database using phpMyAdmin or a MySQL client configured for that database and secure credential prompting.
+4. If the migration established the lock for exactly one eligible account, preview account reconciliation:
    ```bash
    php scripts/super_admin_reconcile.php
-   ```
-4. Apply the migration:
-   ```bash
-   mysql --single-transaction < public_html/api/auth/006_super_admin_canonical.sql
    ```
 5. Apply account reconciliation only after confirming exactly one Super Admin:
    ```bash
@@ -138,15 +143,16 @@ No SQL migration in this change deletes or recreates existing tables.
 
 ## 5. Validation performed
 
-- PHP syntax: passed for changed authentication files and reconciliation script.
-- Existing authorization test suite: passed.
-- Existing Super Admin bootstrap test suite: passed.
-- Announcement authorization test suite: passed.
-- PHP syntax lint across the complete `public_html/api` tree: passed.
-- Frontend production build: passed.
-- Full frontend unit suite: 93 tests passed across 21 test files.
+- PHP syntax checks passed for the changed PHP files.
+- Public-content helper regression test passed, including repeated boolean validation and file-scope helper availability.
+- Super Admin bootstrap validation passed.
+- Main and nested authorization suites passed, including denial of non-Super-Admin website-content access.
+- The focused legacy-admin dashboard test passed.
+- The frontend production build passed.
+- Frontend typecheck remains blocked by existing errors in unrelated components (including `AIAssistantPanel.tsx`, patient pages, and prescription components); no errors were reported in the changed dashboard files.
+- Production database integration tests were not possible in this workspace because database configuration is absent.
 - Font binary: passed local `file`, SHA-256, and HTTP download verification.
-- Local unauthenticated API probe reached the database bootstrap and returned the environment's internal 500 because this workspace has no production DB configuration. It is not a successful authentication test.
+- PHP syntax checks do not validate SQL execution; apply the migration only to a backed-up staging database before production.
 
 ## 6. Security tests still required against production
 
@@ -166,8 +172,9 @@ The following must be performed with the real canonical account and a production
 
 Deploy:
 
-- changed PHP authentication files;
+- changed PHP authentication, content helper, and reconciliation files;
 - `006_super_admin_canonical.sql`;
+- updated frontend build and directly related setup documentation;
 - `scripts/super_admin_reconcile.php`;
 - repaired Plus Jakarta Sans WOFF2 assets.
 
@@ -191,7 +198,7 @@ Do not overwrite or rotate `.env` or `JWT_SECRET`. Do not reset the Super Admin 
 
 ## 9. Remaining warnings
 
-- No production database credentials or canonical account credentials are present in this workspace, so real account inventory, API login, and database mutation tests could not be claimed or performed.
+- No production database credentials or canonical account credentials are present in this workspace, so real account inventory, API login, SQL migration execution, and database mutation tests could not be claimed or performed.
 - The reconciliation script must be previewed and reviewed before `--apply`.
 - The production database migration and account reconcile should be run from a transaction-safe backup and maintenance window.
 - Existing `.env`, password, JWT secret, and production session data were not modified.

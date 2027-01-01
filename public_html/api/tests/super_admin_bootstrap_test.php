@@ -60,7 +60,13 @@ assertBootstrap(
     'A different password does not verify against the generated hash.'
 );
 
-foreach (['manage_announcements', 'manage_hero_section', 'manage_settings', 'manage_roles'] as $permission) {
+foreach ([
+    'manage_announcements',
+    'manage_hero_section',
+    'manage_homepage_content',
+    'manage_settings',
+    'manage_roles',
+] as $permission) {
     assertBootstrap(
         in_array($permission, SUPER_ADMIN_REQUIRED_PERMISSIONS, true),
         "The required Super Admin permission {$permission} is present."

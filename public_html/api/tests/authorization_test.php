@@ -45,6 +45,12 @@ if (!function_exists('isCanonicalSuperAdmin')) {
     }
 }
 
+if (!function_exists('getParam')) {
+    function getParam(string $key, mixed $default = null): mixed {
+        return $_GET[$key] ?? $_POST[$key] ?? $default;
+    }
+}
+
 if (!function_exists('hasPermission')) {
     function hasPermission(array $user, string $permission): bool {
         if (!isSessionRoleConsistent($user)) {
@@ -69,18 +75,40 @@ if (!function_exists('hasPermission')) {
 
 require_once $mainPolicy;
 
-if ($mode === 'content-admin-denied-child') {
+if (str_starts_with($mode, 'content-admin-denied-')) {
     register_shutdown_function(static function (): void {
         echo "\nHTTP_STATUS=" . http_response_code();
     });
     $_SERVER['REQUEST_METHOD'] = 'GET';
-    $_SERVER['SCRIPT_NAME'] = '/api/staff/list.php';
+    $_SERVER['SCRIPT_NAME'] = match ($mode) {
+        'content-admin-denied-child' => '/api/staff/list.php',
+        'content-admin-denied-frontpage' => '/api/frontpage/save.php',
+        'content-admin-denied-about' => '/api/content/about-admin.php',
+        'content-admin-denied-clinic-page' => '/api/content/clinic-page-admin.php',
+        default => throw new InvalidArgumentException('Unknown denied endpoint scenario.'),
+    };
     authorizeApiEndpoint([
         'id' => 7,
         'role' => 'admin_content',
         'session_type' => 'admin_content',
     ]);
     fwrite(STDERR, "Content Admin unexpectedly authorized.\n");
+    exit(2);
+}
+
+if ($mode === 'public-upload-denied-staff') {
+    register_shutdown_function(static function (): void {
+        echo "\nHTTP_STATUS=" . http_response_code();
+    });
+    $_SERVER['REQUEST_METHOD'] = 'POST';
+    $_SERVER['SCRIPT_NAME'] = '/api/upload/index.php';
+    $_POST['sub_dir'] = 'frontpage';
+    authorizeApiEndpoint([
+        'id' => 2,
+        'role' => 'doctor',
+        'session_type' => 'user',
+    ]);
+    fwrite(STDERR, "Staff user unexpectedly authorized for public website uploads.\n");
     exit(2);
 }
 
@@ -173,16 +201,21 @@ foreach ([
 }
 
 $_SERVER['SCRIPT_NAME'] = '/api/frontpage/save.php';
-authorizeApiEndpoint($contentAdmin);
+authorizeApiEndpoint($superAdmin);
 check(currentApiEndpoint() === 'frontpage/save.php', 'Endpoint path is resolved for policy checks.');
 
 $_SERVER['SCRIPT_NAME'] = '/api/content/about-admin.php';
-authorizeApiEndpoint($contentAdmin);
-check(currentApiEndpoint() === 'content/about-admin.php', 'Content Admin can access About management.');
+authorizeApiEndpoint($superAdmin);
+check(currentApiEndpoint() === 'content/about-admin.php', 'Super Admin can access About management.');
 
 $_SERVER['SCRIPT_NAME'] = '/api/content/clinic-page-admin.php';
-authorizeApiEndpoint($contentAdmin);
-check(currentApiEndpoint() === 'content/clinic-page-admin.php', 'Content Admin can access clinic page management.');
+authorizeApiEndpoint($superAdmin);
+check(currentApiEndpoint() === 'content/clinic-page-admin.php', 'Super Admin can access clinic page management.');
+
+$_SERVER['SCRIPT_NAME'] = '/api/upload/index.php';
+$_POST['sub_dir'] = 'frontpage';
+authorizeApiEndpoint($superAdmin);
+check(currentApiEndpoint() === 'upload/index.php', 'Super Admin can upload public website content.');
 
 $_SERVER['SCRIPT_NAME'] = '/api/prescriptions/list.php';
 authorizeApiEndpoint($assistantProfessor);
@@ -192,5 +225,13 @@ check(currentApiEndpoint() === 'admissions/list.php', 'Assistant Professor has a
 
 $contentDeniedResponse = runScenario($tree, 'content-admin-denied-child');
 check(str_contains($contentDeniedResponse, 'HTTP_STATUS=403'), 'Content Admin receives HTTP 403 for staff APIs.');
+$contentDeniedResponse = runScenario($tree, 'content-admin-denied-frontpage');
+check(str_contains($contentDeniedResponse, 'HTTP_STATUS=403'), 'Content Admin receives HTTP 403 for front-page writes.');
+$contentDeniedResponse = runScenario($tree, 'content-admin-denied-about');
+check(str_contains($contentDeniedResponse, 'HTTP_STATUS=403'), 'Content Admin receives HTTP 403 for About management.');
+$contentDeniedResponse = runScenario($tree, 'content-admin-denied-clinic-page');
+check(str_contains($contentDeniedResponse, 'HTTP_STATUS=403'), 'Content Admin receives HTTP 403 for clinic page management.');
+$publicUploadDeniedResponse = runScenario($tree, 'public-upload-denied-staff');
+check(str_contains($publicUploadDeniedResponse, 'HTTP_STATUS=403'), 'Staff users cannot upload public website content.');
 
 echo strtoupper($tree) . " authorization checks passed.\n";

@@ -12,10 +12,16 @@ tables and login system.
    tables, audit table, and installation-lock table are present.
    - For a **new, empty database**, import `database/initial_schema.sql` into
      that database using phpMyAdmin.
-   - For an **existing database**, back it up and apply
-     `public_html/api/auth/004_super_admin_bootstrap.sql` after the central
-     administrator tables exist. Never import the fresh-install schema over
-     production data.
+   - For an **existing database**, create and verify a backup, then apply
+     `public_html/api/auth/006_super_admin_canonical.sql` after the central
+     administrator tables exist. It adds the bootstrap lock if absent,
+     registers the public-content permissions, and removes only homepage,
+     Hero, and announcement permission grants from non-Super-Admin roles. It
+     does not create accounts or change account-role assignments.
+   - The migration sets the bootstrap lock only when exactly one active,
+     approved Super Admin assignment exists. If there are zero or multiple
+     eligible accounts, it leaves the lock unchanged for manual review.
+     Never import the fresh-install schema over production data.
 3. In cPanel, use **Security → Directory Privacy** to password-protect
    `public_html/setup/super-admin`. The installer refuses requests unless
    cPanel's directory protection is active. Use HTTPS.
@@ -84,6 +90,9 @@ username and password are not needed in `.env`; remove any old
   intentionally does not display SQL errors or internal paths.
 - A missing canonical `super_admin` role, permission mappings, or lock row are
   safe metadata repairs performed inside the account-creation transaction.
+  The existing-database migration is needed if the lock table or content
+  permission registry itself is absent; it does not repair other missing
+  application tables or columns.
   The installer does not create users for testing, change passwords, replay
   arbitrary migrations, or modify patient, appointment, prescription, or
   financial records.

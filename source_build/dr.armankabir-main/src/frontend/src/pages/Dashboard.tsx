@@ -29,7 +29,9 @@ export default function Dashboard() {
   const { isAdmin: isContentAdmin } = useAdminAuth();
   const summary = useDashboardSummary();
 
-  if (currentDoctor?.role === "admin") return <AdminDashboard />;
+  if (currentDoctor?.role === "admin") {
+    return <AdminDashboard />;
+  }
   if (isContentAdmin) return <ContentAdminDashboard />;
 
   if (!currentDoctor) {
@@ -117,9 +119,6 @@ export default function Dashboard() {
     case "staff":
     case "reception":
       roleDashboard = <StaffDashboard />;
-      break;
-    case "admin":
-      roleDashboard = <AdminDashboard />;
       break;
     default:
       roleDashboard = (

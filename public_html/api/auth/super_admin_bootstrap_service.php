@@ -19,6 +19,7 @@ const SUPER_ADMIN_REQUIRED_PERMISSIONS = [
     'deactivate_staff',
     'manage_announcements',
     'manage_hero_section',
+    'manage_homepage_content',
 ];
 
 const SUPER_ADMIN_REQUIRED_SCHEMA = [

@@ -12,7 +12,8 @@ The migration is idempotent and also can be initialized by `POST /api/public-nav
 
 ## Administrator endpoints
 
-All write endpoints require an authenticated administrator with `manage_homepage_content` permission and CSRF validation.
+All write endpoints require the canonical, bootstrap-locked Super Admin session
+and CSRF validation. A permission grant or role label by itself is insufficient.
 
 - `GET /api/admin/public-navigation/list.php`
 - `POST /api/admin/public-navigation/save.php`
@@ -25,7 +26,7 @@ Save writes draft values to the existing public-navigation tables only. Publish 
 
 ## Admin UI
 
-Open `/Admin/PublicNavigation` while signed in with an authorized administrator or content administrator account.
+Open `/Admin/PublicNavigation` while signed in through the Super Admin portal.
 
 The page is separate from `/Admin/Navigation`, which remains the internal RBAC sidebar editor.
 

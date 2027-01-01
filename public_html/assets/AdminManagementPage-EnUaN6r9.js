@@ -1,0 +1,76 @@
+import { p as post, g as get, r as reactExports, j as jsxRuntimeExports, Y as Card, Z as CardHeader, af as CardTitle, $ as CardContent, I as Input, B as Button, u as ue } from "./index-BFZ2AYBC.js";
+const adminManagementService = {
+  list: (page = 1, search = "") => get(
+    "/admin/users/list.php",
+    { page, limit: 24, search }
+  ),
+  create: (data) => post("/admin/users/create.php", data),
+  status: (id, action, reason = "") => post("/admin/users/status.php", { id, action, reason }),
+  roles: () => get("/admin/roles/list.php"),
+  migrate: () => post("/admin/migrate.php", {}),
+  audit: (page = 1) => get(
+    "/admin/audit/list.php",
+    { page, limit: 24 }
+  ),
+  revokeSessions: (id) => post("/admin/users/revoke_sessions.php", { id })
+};
+function AdminManagementPage() {
+  const [admins, setAdmins] = reactExports.useState([]);
+  const [search, setSearch] = reactExports.useState("");
+  const load = async () => {
+    try {
+      setAdmins((await adminManagementService.list(1, search)).items);
+    } catch (error) {
+      ue.error(error instanceof Error ? error.message : "Could not load administrators.");
+    }
+  };
+  reactExports.useEffect(() => {
+    void load();
+  }, []);
+  const status = async (account, action) => {
+    if (action === "deactivate" && !window.confirm(`Deactivate ${account.username}? Active sessions will be revoked.`)) return;
+    try {
+      await adminManagementService.status(account.id, action);
+      ue.success("Administrator status updated.");
+      await load();
+    } catch (error) {
+      ue.error(error instanceof Error ? error.message : "Could not update administrator.");
+    }
+  };
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mx-auto max-w-7xl space-y-6 p-4 sm:p-6", children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("header", { children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-sm font-medium text-primary", children: "Super Admin" }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx("h1", { className: "text-2xl font-bold", children: "Administration and Roles" })
+    ] }),
+    /* @__PURE__ */ jsxRuntimeExports.jsxs(Card, { children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx(CardHeader, { children: /* @__PURE__ */ jsxRuntimeExports.jsx(CardTitle, { children: "Administrators" }) }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs(CardContent, { className: "space-y-4", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(Input, { "aria-label": "Search administrators", value: search, onChange: (e) => setSearch(e.target.value), placeholder: "Search username or name" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(Button, { size: "sm", variant: "outline", onClick: () => void load(), children: "Search" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "space-y-2", children: admins.map((account) => /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "font-semibold", children: account.display_name || account.username }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "text-xs text-muted-foreground", children: [
+              "@",
+              account.username,
+              " · ",
+              account.is_active ? "Active" : "Inactive",
+              " · Last login: ",
+              account.last_login_at || "Never"
+            ] })
+          ] }),
+          "    ",
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex gap-2", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(Button, { size: "sm", variant: "outline", onClick: () => {
+              if (window.confirm(`Revoke all sessions for ${account.username}?`)) void adminManagementService.revokeSessions(account.id).then(() => ue.success("Sessions revoked")).catch((error) => ue.error(error instanceof Error ? error.message : "Could not revoke sessions"));
+            }, children: "Revoke Sessions" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(Button, { size: "sm", variant: account.is_active ? "destructive" : "default", onClick: () => void status(account, account.is_active ? "deactivate" : "activate"), children: account.is_active ? "Deactivate" : "Activate" })
+          ] })
+        ] }, account.id)) })
+      ] })
+    ] })
+  ] });
+}
+export {
+  AdminManagementPage as default
+};
