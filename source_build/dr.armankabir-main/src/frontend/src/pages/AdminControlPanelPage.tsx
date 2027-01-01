@@ -13,7 +13,14 @@ import {
 	canAccessAdminSection,
 	getAdminPrincipal,
 } from "@/lib/adminAccess";
-import { AlertTriangle, Archive, FileUp, LockKeyhole } from "lucide-react";
+import {
+	AlertTriangle,
+	Archive,
+	FileUp,
+	GraduationCap,
+	History,
+	Users,
+} from "lucide-react";
 import type { ReactNode } from "react";
 
 export function AdminAccessDenied() {
@@ -39,6 +46,16 @@ export function AdminAccessDenied() {
 const unavailableSections: Partial<
 	Record<AdminSection, { description: string; icon: typeof FileUp }>
 > = {
+	classroom: {
+		description:
+			"Classroom endpoints use mixed account and instructor-profile assumptions; the administrator workflow has not been safely verified.",
+		icon: GraduationCap,
+	},
+	staff: {
+		description:
+			"The existing staff screen mixes account approval, profile management, attendance, and leave APIs. Those workflows are not verified together for the separate Super Admin session.",
+		icon: Users,
+	},
 	uploads: {
 		description:
 			"A centralized upload browser and moderation workflow is not implemented yet.",
@@ -49,10 +66,10 @@ const unavailableSections: Partial<
 			"A general archive, restore, and deletion review workflow is not implemented yet.",
 		icon: Archive,
 	},
-	roles: {
+	history: {
 		description:
-			"Role and permission administration is not implemented yet. Existing role permissions remain unchanged.",
-		icon: LockKeyhole,
+			"Patient history remains in patient-scoped clinical workflows and is not exposed as a general Super Admin module.",
+		icon: History,
 	},
 };
 

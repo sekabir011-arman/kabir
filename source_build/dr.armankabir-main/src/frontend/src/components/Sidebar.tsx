@@ -1,3 +1,4 @@
+import { Input } from "@/components/ui/input";
 import {
 	SidebarContent,
 	SidebarFooter,
@@ -284,9 +285,16 @@ function SidebarNavigation() {
 	);
 }
 
+type AdminNavigationGroup =
+	| "Overview"
+	| "Website"
+	| "People & access"
+	| "Operations";
+
 type AdminNavigationItem =
 	| {
 			section: AdminSection;
+			group: AdminNavigationGroup;
 			title: string;
 			to: AppRoute;
 			icon: typeof LayoutDashboard;
@@ -296,96 +304,84 @@ type AdminNavigationItem =
 const ADMIN_NAVIGATION: AdminNavigationItem[] = [
 	{
 		section: "dashboard",
+		group: "Overview",
 		title: "Dashboard",
 		to: "/Admin",
 		icon: LayoutDashboard,
 	},
 	{
 		section: "content",
+		group: "Website",
 		title: "Website Content Management",
 		to: "/Admin/Content",
 		icon: Globe2,
 	},
 	{
 		section: "announcements",
+		group: "Website",
 		title: "Announcement Bar",
 		to: "/Admin/Announcements",
 		icon: Megaphone,
 	},
 	{
 		section: "footer",
+		group: "Website",
 		title: "Footer Management",
 		to: "/Admin/Footer",
 		icon: PanelBottom,
 	},
 	{
-		section: "classroom",
-		title: "Classroom Management",
-		to: "/Admin/Classroom",
-		icon: GraduationCap,
-	},
-	{
 		section: "cv",
+		group: "Website",
 		title: "CV Management",
 		to: "/Admin/CV",
 		icon: FileText,
 	},
 	{
 		section: "doctorProfiles",
+		group: "Website",
 		title: "Doctor Profiles",
 		to: "/Admin/DoctorProfiles",
 		icon: Stethoscope,
 	},
 	{
-		section: "staff",
-		title: "Staff Authentication & Management",
-		to: "/Admin/Staff",
-		icon: Users,
-	},
-	{
-		section: "uploads",
-		title: "File Upload Management",
-		to: "/Admin/Uploads",
-		icon: Upload,
-	},
-	{
-		section: "history",
-		title: "Patient History Sheet Management",
-		to: "/Admin/History",
-		icon: ClipboardList,
-	},
-	{
-		section: "archive",
-		title: "Delete & Archive Management",
-		to: "/Admin/Archive",
-		icon: Archive,
-	},
-	{
 		section: "roles",
+		group: "People & access",
 		title: "Roles & Permissions",
 		to: "/Admin/Roles",
 		icon: LockKeyhole,
 	},
 	{
 		section: "administration",
+		group: "People & access",
 		title: "Administrators",
 		to: "/Admin/Administration",
 		icon: ShieldCheck,
 	},
 	{
 		section: "navigation",
+		group: "Website",
 		title: "Navigation Management",
 		to: "/Admin/Navigation",
 		icon: PanelBottom,
 	},
 	{
+		section: "publicNavigation",
+		group: "Website",
+		title: "Public Navigation",
+		to: "/Admin/PublicNavigation",
+		icon: Globe2,
+	},
+	{
 		section: "audit",
+		group: "People & access",
 		title: "Audit Logs",
 		to: "/Admin/Audit",
 		icon: Activity,
 	},
 	{
 		section: "settings",
+		group: "Operations",
 		title: "System Settings",
 		to: "/Admin/Settings",
 		icon: Settings,
@@ -401,6 +397,7 @@ function AdminSidebarNavigation() {
 		select: (state) => state.location.pathname,
 	});
 	const [isSigningOut, setIsSigningOut] = useState(false);
+	const [navigationSearch, setNavigationSearch] = useState("");
 	const principal = getAdminPrincipal(
 		isContentAdmin,
 		currentDoctor?.role ?? admin?.role,
@@ -409,6 +406,21 @@ function AdminSidebarNavigation() {
 		currentDoctor?.role === "admin"
 			? currentDoctor.full_name
 			: (admin?.display_name ?? admin?.username ?? "Administrator");
+	const visibleItems = ADMIN_NAVIGATION.filter(
+		(item) =>
+			item.section === "logout" ||
+			(canAccessAdminSection(principal, item.section) &&
+				`${item.title} ${item.group}`
+					.toLowerCase()
+					.includes(navigationSearch.trim().toLowerCase())),
+	);
+	const visibleGroups = [
+		...new Set(
+			visibleItems.flatMap((item) =>
+				item.section === "logout" ? [] : [item.group],
+			),
+		),
+	];
 
 	const handleSignOut = async () => {
 		setIsSigningOut(true);
@@ -458,75 +470,94 @@ function AdminSidebarNavigation() {
 				</button>
 			</SidebarHeader>
 			<SidebarContent className="px-2 py-2">
-				<SidebarGroup className="py-1">
-					<SidebarGroupLabel className="group-data-[collapsible=icon]:hidden">
-						{principal === "system-admin" || principal === "super-admin"
-							? "System Administration"
-							: "Website"}
-					</SidebarGroupLabel>
-					<SidebarGroupContent>
-						<SidebarMenu>
-							{ADMIN_NAVIGATION.filter(
-								(item) =>
-									item.section === "logout" ||
-									canAccessAdminSection(principal, item.section),
-							).map((item) => {
-								const Icon = item.icon;
-								const isActive =
-									item.section !== "logout" &&
-									(item.to === "/Admin"
-										? pathname === "/Admin" || pathname === "/Dashboard"
-										: pathname === item.to);
-
-								return (
-									<SidebarMenuItem key={item.section}>
-										{item.section === "logout" ? (
-											<SidebarMenuButton
-												type="button"
-												disabled={isSigningOut}
-												tooltip={item.title}
-												onClick={() => void handleSignOut()}
-											>
-												<Icon className="size-4 shrink-0" aria-hidden="true" />
-												<span>
-													{isSigningOut ? "Signing out…" : item.title}
-												</span>
-											</SidebarMenuButton>
-										) : (
-											<SidebarMenuButton
-												asChild
-												isActive={isActive}
-												tooltip={item.title}
-											>
-												<Link
-													to={item.to}
-													aria-current={isActive ? "page" : undefined}
-													onClick={() => {
-														if (isMobile) setOpenMobile(false);
-													}}
+				<div className="px-2 py-2 group-data-[collapsible=icon]:hidden">
+					<Input
+						aria-label="Search admin navigation"
+						placeholder="Search admin tools"
+						value={navigationSearch}
+						onChange={(event) => setNavigationSearch(event.target.value)}
+						className="h-8"
+					/>
+				</div>
+				{visibleGroups.map((group) => (
+					<SidebarGroup key={group} className="py-1">
+						<SidebarGroupLabel className="group-data-[collapsible=icon]:hidden">
+							{group}
+						</SidebarGroupLabel>
+						<SidebarGroupContent>
+							<SidebarMenu>
+								{visibleItems
+									.filter(
+										(
+											item,
+										): item is Extract<
+											AdminNavigationItem,
+											{ group: AdminNavigationGroup }
+										> => item.section !== "logout" && item.group === group,
+									)
+									.map((item) => {
+										const Icon = item.icon;
+										const isActive =
+											item.to === "/Admin"
+												? pathname === "/Admin" || pathname === "/Dashboard"
+												: pathname === item.to;
+										return (
+											<SidebarMenuItem key={item.section}>
+												<SidebarMenuButton
+													asChild
+													isActive={isActive}
+													tooltip={item.title}
 												>
-													<Icon
-														className="size-4 shrink-0"
-														aria-hidden="true"
-													/>
-													<span>{item.title}</span>
-												</Link>
-											</SidebarMenuButton>
-										)}
-									</SidebarMenuItem>
-								);
-							})}
-						</SidebarMenu>
-					</SidebarGroupContent>
-				</SidebarGroup>
+													<Link
+														to={item.to}
+														aria-current={isActive ? "page" : undefined}
+														onClick={() => {
+															if (isMobile) setOpenMobile(false);
+														}}
+													>
+														<Icon
+															className="size-4 shrink-0"
+															aria-hidden="true"
+														/>
+														<span>{item.title}</span>
+													</Link>
+												</SidebarMenuButton>
+											</SidebarMenuItem>
+										);
+									})}
+							</SidebarMenu>
+						</SidebarGroupContent>
+					</SidebarGroup>
+				))}
+				{visibleItems.some((item) => item.section === "logout") && (
+					<SidebarGroup className="py-1">
+						<SidebarGroupContent>
+							<SidebarMenu>
+								<SidebarMenuItem>
+									<SidebarMenuButton
+										type="button"
+										disabled={isSigningOut}
+										tooltip="Logout"
+										onClick={() => void handleSignOut()}
+									>
+										<LogOut className="size-4 shrink-0" aria-hidden="true" />
+										<span>{isSigningOut ? "Signing out…" : "Logout"}</span>
+									</SidebarMenuButton>
+								</SidebarMenuItem>
+							</SidebarMenu>
+						</SidebarGroupContent>
+					</SidebarGroup>
+				)}
 			</SidebarContent>
 			<SidebarFooter className="border-t border-sidebar-border p-3">
 				<div className="mb-2 min-w-0 group-data-[collapsible=icon]:hidden">
 					<p className="truncate text-sm font-medium">{displayName}</p>
 					<p className="truncate text-xs text-muted-foreground">
-						{principal === "system-admin"
-							? "Full System Admin"
-							: "Content Admin"}
+						{principal === "super-admin"
+							? "Super Admin"
+							: currentDoctor?.role === "admin"
+								? "Legacy administrator (restricted)"
+								: "Content Admin"}
 					</p>
 				</div>
 			</SidebarFooter>

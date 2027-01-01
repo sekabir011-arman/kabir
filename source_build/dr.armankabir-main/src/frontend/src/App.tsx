@@ -95,6 +95,9 @@ const PublicClassroomPage = lazy(() => import("./pages/PublicClassroomPage"));
 const ClassroomManagementPage = lazy(() => import("./pages/admin/ClassroomManagementPage"));
 const CvManagementPage = lazy(() => import("./pages/admin/CvManagementPage"));
 const AdminManagementPage = lazy(() => import("./pages/admin/AdminManagementPage"));
+const AdminRolesPage = lazy(() => import("./pages/admin/AdminRolesPage"));
+const AdminAuditPage = lazy(() => import("./pages/admin/AdminAuditPage"));
+const SuperAdminDashboard = lazy(() => import("./pages/admin/SuperAdminDashboard"));
 const NavigationManagementPage = lazy(() => import("./pages/admin/NavigationManagementPage"));
 const PublicNavigationManagementPage = lazy(() => import("./pages/admin/PublicNavigationManagementPage"));
 const DoctorProfileManagementPage = lazy(() => import("./pages/admin/DoctorProfileManagementPage"));
@@ -292,7 +295,7 @@ const adminDashboardRoute = createRoute({
   path: "/Admin",
   component: () => (
     <AdminSectionPage section="dashboard">
-      <Dashboard />
+      <SuperAdminDashboard />
     </AdminSectionPage>
   ),
 });
@@ -367,11 +370,7 @@ const adminUploadsRoute = createRoute({
 const adminHistoryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/Admin/History",
-  component: () => (
-    <AdminSectionPage section="history">
-      <Patients />
-    </AdminSectionPage>
-  ),
+  component: () => <AdminSectionPage section="history" />,
 });
 const adminArchiveRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -381,14 +380,18 @@ const adminArchiveRoute = createRoute({
 const adminRolesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/Admin/Roles",
-  component: () => <AdminSectionPage section="roles" />,
+  component: () => (
+    <AdminSectionPage section="roles">
+      <AdminRolesPage />
+    </AdminSectionPage>
+  ),
 });
 const adminAuditRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/Admin/Audit",
   component: () => (
     <AdminSectionPage section="audit">
-      <AuditLog />
+      <AdminAuditPage />
     </AdminSectionPage>
   ),
 });

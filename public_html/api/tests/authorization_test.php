@@ -83,6 +83,7 @@ if (str_starts_with($mode, 'content-admin-denied-')) {
     $_SERVER['SCRIPT_NAME'] = match ($mode) {
         'content-admin-denied-child' => '/api/staff/list.php',
         'content-admin-denied-frontpage' => '/api/frontpage/save.php',
+        'content-admin-denied-frontpage-migration' => '/api/frontpage/migrate.php',
         'content-admin-denied-about' => '/api/content/about-admin.php',
         'content-admin-denied-clinic-page' => '/api/content/clinic-page-admin.php',
         default => throw new InvalidArgumentException('Unknown denied endpoint scenario.'),
@@ -109,6 +110,23 @@ if ($mode === 'public-upload-denied-staff') {
         'session_type' => 'user',
     ]);
     fwrite(STDERR, "Staff user unexpectedly authorized for public website uploads.\n");
+    exit(2);
+}
+
+if (in_array($mode, ['super-admin-denied-clinical', 'super-admin-denied-finance'], true)) {
+    register_shutdown_function(static function (): void {
+        echo "\nHTTP_STATUS=" . http_response_code();
+    });
+    $_SERVER['REQUEST_METHOD'] = 'GET';
+    $_SERVER['SCRIPT_NAME'] = $mode === 'super-admin-denied-clinical'
+        ? '/api/patients/overview.php'
+        : '/api/payments/list.php';
+    authorizeApiEndpoint([
+        'id' => 1,
+        'role' => 'super_admin',
+        'session_type' => 'admin_content',
+    ]);
+    fwrite(STDERR, "Super Admin unexpectedly authorized for a clinical or finance API.\n");
     exit(2);
 }
 
@@ -204,6 +222,10 @@ $_SERVER['SCRIPT_NAME'] = '/api/frontpage/save.php';
 authorizeApiEndpoint($superAdmin);
 check(currentApiEndpoint() === 'frontpage/save.php', 'Endpoint path is resolved for policy checks.');
 
+$_SERVER['SCRIPT_NAME'] = '/api/frontpage/migrate.php';
+authorizeApiEndpoint($superAdmin);
+check(currentApiEndpoint() === 'frontpage/migrate.php', 'Super Admin can run the protected legacy front-page migration.');
+
 $_SERVER['SCRIPT_NAME'] = '/api/content/about-admin.php';
 authorizeApiEndpoint($superAdmin);
 check(currentApiEndpoint() === 'content/about-admin.php', 'Super Admin can access About management.');
@@ -211,6 +233,14 @@ check(currentApiEndpoint() === 'content/about-admin.php', 'Super Admin can acces
 $_SERVER['SCRIPT_NAME'] = '/api/content/clinic-page-admin.php';
 authorizeApiEndpoint($superAdmin);
 check(currentApiEndpoint() === 'content/clinic-page-admin.php', 'Super Admin can access clinic page management.');
+
+$_SERVER['SCRIPT_NAME'] = '/api/admin/dashboard.php';
+authorizeApiEndpoint($superAdmin);
+check(currentApiEndpoint() === 'admin/dashboard.php', 'Super Admin can access the aggregate dashboard endpoint.');
+
+$_SERVER['SCRIPT_NAME'] = '/api/admin/roles/assign_permissions.php';
+authorizeApiEndpoint($superAdmin);
+check(currentApiEndpoint() === 'admin/roles/assign_permissions.php', 'Super Admin can access the protected role editor.');
 
 $_SERVER['SCRIPT_NAME'] = '/api/upload/index.php';
 $_POST['sub_dir'] = 'frontpage';
@@ -227,11 +257,17 @@ $contentDeniedResponse = runScenario($tree, 'content-admin-denied-child');
 check(str_contains($contentDeniedResponse, 'HTTP_STATUS=403'), 'Content Admin receives HTTP 403 for staff APIs.');
 $contentDeniedResponse = runScenario($tree, 'content-admin-denied-frontpage');
 check(str_contains($contentDeniedResponse, 'HTTP_STATUS=403'), 'Content Admin receives HTTP 403 for front-page writes.');
+$contentDeniedResponse = runScenario($tree, 'content-admin-denied-frontpage-migration');
+check(str_contains($contentDeniedResponse, 'HTTP_STATUS=403'), 'Content Admin cannot run the legacy front-page migration.');
 $contentDeniedResponse = runScenario($tree, 'content-admin-denied-about');
 check(str_contains($contentDeniedResponse, 'HTTP_STATUS=403'), 'Content Admin receives HTTP 403 for About management.');
 $contentDeniedResponse = runScenario($tree, 'content-admin-denied-clinic-page');
 check(str_contains($contentDeniedResponse, 'HTTP_STATUS=403'), 'Content Admin receives HTTP 403 for clinic page management.');
 $publicUploadDeniedResponse = runScenario($tree, 'public-upload-denied-staff');
 check(str_contains($publicUploadDeniedResponse, 'HTTP_STATUS=403'), 'Staff users cannot upload public website content.');
+$clinicalDeniedResponse = runScenario($tree, 'super-admin-denied-clinical');
+check(str_contains($clinicalDeniedResponse, 'HTTP_STATUS=403'), 'Super Admin sessions cannot access clinical APIs through the control centre.');
+$financeDeniedResponse = runScenario($tree, 'super-admin-denied-finance');
+check(str_contains($financeDeniedResponse, 'HTTP_STATUS=403'), 'Super Admin sessions cannot access finance detail APIs through the control centre.');
 
 echo strtoupper($tree) . " authorization checks passed.\n";

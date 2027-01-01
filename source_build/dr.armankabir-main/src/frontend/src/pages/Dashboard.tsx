@@ -9,6 +9,7 @@ import RegistrarDashboard from "./RegistrarDashboard";
 import AdminDashboard from "./dashboards/AdminDashboard";
 import ConsultantDashboard from "./dashboards/ConsultantDashboard";
 import ContentAdminDashboard from "./dashboards/ContentAdminDashboard";
+import SuperAdminDashboard from "./admin/SuperAdminDashboard";
 import InternDashboard from "./dashboards/InternDashboard";
 import MedicalOfficerDashboard from "./dashboards/MedicalOfficerDashboard";
 import NurseDashboard from "./dashboards/NurseDashboard";
@@ -26,13 +27,19 @@ import StaffDashboard from "./dashboards/StaffDashboard";
  */
 export default function Dashboard() {
   const { currentDoctor } = useEmailAuth();
-  const { isAdmin: isContentAdmin } = useAdminAuth();
+  const { isAdmin: isContentAdmin, admin } = useAdminAuth();
   const summary = useDashboardSummary();
 
   if (currentDoctor?.role === "admin") {
     return <AdminDashboard />;
   }
-  if (isContentAdmin) return <ContentAdminDashboard />;
+  if (isContentAdmin) {
+    return admin?.role === "super_admin" ? (
+      <SuperAdminDashboard />
+    ) : (
+      <ContentAdminDashboard />
+    );
+  }
 
   if (!currentDoctor) {
     return (

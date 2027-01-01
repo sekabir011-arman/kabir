@@ -202,3 +202,60 @@ Do not overwrite or rotate `.env` or `JWT_SECRET`. Do not reset the Super Admin 
 - The reconciliation script must be previewed and reviewed before `--apply`.
 - The production database migration and account reconcile should be run from a transaction-safe backup and maintenance window.
 - Existing `.env`, password, JWT secret, and production session data were not modified.
+
+## 10. Super Admin control-centre guide
+
+### Identity and request flow
+
+1. Open `/Admin` and sign in through the separate Content Admin login. This is not the staff login and does not use the staff `users` session.
+2. The server accepts the canonical account only when the session is `admin_content`, the role is `super_admin`, and the account matches the bootstrap lock. The canonical-account checks also reject conflicting active Super Admin assignments.
+3. Every protected request is checked by the API authorization policy. Canonical Super Admin sessions are restricted to an explicit control-centre allowlist; they do not inherit clinical, patient-detail, or finance-detail access.
+4. Sign out through the admin sidebar. Do not share the admin session with patient or classroom session flows.
+
+The frontend route is `/Admin`; its dashboard is backed by `GET /api/admin/dashboard.php`. Dashboard figures are calculated by the server, not browser storage. Revenue is grouped by currency. Recent activity returns only administrative action/entity/time fields. Service-health checks, a complete Super Admin event stream, and several workflows are explicitly reported as gaps instead of being simulated.
+
+### Editing the public homepage
+
+Go to `/Admin/Content` (Website Content Management). The page combines existing website editors; public content is stored by the PHP APIs and read by the public website.
+
+| Homepage area | Editor/API workflow |
+| --- | --- |
+| Hero | Save drafts, publish/unpublish, review history, reset a draft, or restore a version through `/api/frontpage/hero.php`. Writes are version/revision aware. |
+| Main front-page sections and site configuration | Load and save through `/api/frontpage/get.php` and `/api/frontpage/save.php`. A protected, CSRF-checked legacy preferences migration runs during admin sign-in; it is allowed only for the canonical Super Admin. |
+| About content | Manage the separate About document through `/api/content/about-admin.php`; choose approved gallery images through the gallery-selection API. |
+| Clinic page and homepage placement | Edit the independent clinic-page document through `/api/content/clinic-page-admin.php`; its homepage visibility, heading, description, section selection, and gallery are separate from About content. |
+| Website gallery | Upload, edit, replace, categorize, reorder, and remove gallery media through the clinic-gallery APIs. These are website-gallery operations, not a general file browser. |
+| Announcements | Create, preview, publish, schedule, toggle, archive, and delete announcements through the announcements admin APIs. |
+| Footer | Edit the footer and its social links, quick links, and opening hours through `/Admin/Footer` and the footer APIs. |
+| Navigation | `/Admin/Navigation` manages internal application navigation; `/Admin/PublicNavigation` manages the public-site menu, including draft/publish and version rollback. |
+| Testimonials and educational videos | Manage through the existing testimonial and learning-video tools on the content page. These workflows are not a generic media archive. |
+
+The public site displays the published content for versioned workflows; saving a draft is not the same as publishing it. The hero and clinic page have explicit versions/revisions. Do not treat a successful UI load as proof that the production database migration or publish workflow has been exercised.
+
+### Other available control-centre pages
+
+- `/Admin/Roles`: inspect roles and their mappings. The canonical `super_admin` role and System, patient, clinical, and finance permissions are read-only. The editor only accepts the Website, Staff, and Classroom modules; the API validates that restriction and preserves locked mappings.
+- `/Admin/Administration`: inspect administrator accounts and available account activity/session controls. Ordinary admin creation/role escalation is not offered. The canonical account is protected from status changes and session revocation.
+- `/Admin/Audit`: view a filtered, sanitized subset of legacy administrative audit rows. Old/new payloads and patient/clinical details are not returned.
+- `/Admin/Settings`: use existing settings APIs; this is separate from patient and finance workspaces.
+- `/Admin/DoctorProfiles` and `/Admin/CV`: use the existing doctor-profile/CV management workflows. They are distinct from general staff onboarding.
+
+### Deliberately unavailable
+
+The Super Admin navigation does not present these as working management tools:
+
+- Staff onboarding, approval, attendance, and leave: existing screens mix staff-session and profile assumptions.
+- Classroom editing and student approvals: existing APIs mix administrator identity with instructor-profile assumptions.
+- Generic uploads, archive/restore, or broad permanent-delete browser: no verified unified workflow exists.
+- Patient history, clinical records, appointment operations, and finance detail: remain in their existing scoped/permission-gated workspaces and are not part of this control centre.
+- External service/secret health checks and a complete, reliable canonical-admin audit/event stream.
+
+Dashboard counts for these areas are aggregate-only and must not be mistaken for an enabled workflow. The dashboard/API and page UI disclose the gaps.
+
+### Control-centre implementation checks
+
+- Added an authorization regression case for the sign-in-time front-page migration: canonical Super Admin is allowed through the explicit API allowlist, while ordinary Content Admin is denied.
+- Focused frontend tests cover dashboard values and limitations, immutable Super Admin role behavior, and safe administrator account controls.
+- PHP authorization tests and role-policy tests are run without a production database. The frontend production build is run locally.
+- A full frontend typecheck currently fails on pre-existing errors in unrelated clinical/patient/classroom code. A typecheck pass is therefore not claimed.
+- SQL dashboard queries, migrations, and real login/publish workflows still require validation on a backed-up staging database before deployment.
