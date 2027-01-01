@@ -2,7 +2,7 @@
 require_once __DIR__ . '/../../../auth/middleware.php';
 handleCors();
 requireMethod('POST');
-$admin=requireAdmin();
+$admin=requireSuperAdmin();
 requireCsrfToken();
 $input=getJsonInput();$roleId=(int)($input['role_id']??0);$permissionIds=$input['permission_ids']??[];
 if($roleId<1||!is_array($permissionIds))errorResponse('Role and permission IDs are required.',422);

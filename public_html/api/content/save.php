@@ -20,7 +20,7 @@ require_once __DIR__ . '/../auth/middleware.php';
 handleCors();
 requireMethod('POST');
 
-$user = requireRole(['admin', 'admin_content', 'super_admin', 'system_admin', 'administrator']);
+$user = requireSuperAdmin();
 requireCsrfToken();
 $userId = ($user['session_type'] ?? 'user') === 'user' ? (int) $user['id'] : null;
 

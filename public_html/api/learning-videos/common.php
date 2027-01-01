@@ -12,7 +12,7 @@ function learningVideoUser(): array {
 }
 
 function learningVideoAdmin(): array {
-    return requirePermission('manage_homepage_content');
+    return requireSuperAdmin();
 }
 
 function learningVideoDoctor(): array {

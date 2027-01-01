@@ -13,7 +13,7 @@ require_once __DIR__ . '/../response.php';
 require_once __DIR__ . '/../database.php';
 
 // Only authorized administrative accounts may install schema.
-$currentUser = requireRole(['admin', 'admin_content', 'super_admin', 'system_admin', 'administrator']);
+$currentUser = requireSuperAdmin();
 
 $db = Database::getInstance();
 

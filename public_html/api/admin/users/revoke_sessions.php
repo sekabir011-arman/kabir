@@ -2,7 +2,7 @@
 require_once __DIR__ . '/../../../auth/middleware.php';
 handleCors();
 requireMethod('POST');
-$admin=requireAdmin();
+$admin=requireSuperAdmin();
 requireCsrfToken();
 $accountId=(int)(getJsonInput()['id']??0);
 if($accountId<1)errorResponse('Administrator ID is required.',422);

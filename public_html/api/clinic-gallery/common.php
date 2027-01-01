@@ -19,7 +19,7 @@ if (!defined('CLINIC_GALLERY_MAX_PIXELS')) {
 }
 
 function clinicGalleryAdmin(): array {
-    return requirePermission('manage_homepage_content');
+    return requireSuperAdmin();
 }
 
 function clinicGalleryStorageRoot(): string {

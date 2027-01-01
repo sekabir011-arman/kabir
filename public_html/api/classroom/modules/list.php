@@ -14,7 +14,7 @@ try {
     if (!$course) errorResponse('Course not found.',404);
 
     $admin = getParam('admin','0') === '1';
-    if ($admin) $user=requirePermission('manage_homepage_content');
+    if ($admin) $user=requireSuperAdmin();
     $where = $admin ? '' : ' AND cm.is_published=1';
     $stmt=$db->prepare(
         'SELECT cm.*, '

@@ -2559,9 +2559,7 @@ function AppRoot() {
             onLoginClick={() => { window.location.href = "/login"; }}
             onAdminLoginClick={() => { window.location.href = "/login?portal=admin"; }}
             isAdmin={isContentAdmin}
-            canManageHero={["super_admin", "system_admin", "admin", "administrator"].includes(
-              admin?.role ?? "",
-            )}
+            canManageHero={admin?.role === "super_admin"}
             adminLogout={adminLogoutFn}
           />
           <Toaster position="top-right" richColors />

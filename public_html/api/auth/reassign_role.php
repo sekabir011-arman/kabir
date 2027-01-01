@@ -16,7 +16,7 @@ require_once __DIR__ . '/middleware.php';
 handleCors();
 requireMethod('POST');
 
-$user = requirePermission('staff.assign_role');
+$user = requireSuperAdmin();
 requireCsrfToken();
 
 $input = getJsonInput();

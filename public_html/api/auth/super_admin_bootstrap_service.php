@@ -463,7 +463,7 @@ function initialSuperAdminHealthCheck(PDO $db, string $publicRoot, array $setupS
             ? 'Required administrator objects and permission definitions are present.'
                 . (!empty($setupStatus['safe_repairs']) ? ' The missing canonical Super Admin role will be seeded transactionally.' : '')
             : 'Missing or incompatible administrator schema objects: ' . implode(', ', $missingCore),
-        'database/initial_schema.sql; public_html/api/auth/004_super_admin_bootstrap.sql',
+        'database/initial_schema.sql',
         'Apply the reviewed initial schema or the required administrator migration; do not import the fresh schema over production data.',
         true
     );
@@ -541,7 +541,7 @@ function initialSuperAdminHealthCheck(PDO $db, string $publicRoot, array $setupS
         'Verifies the expected authentication, RBAC, patient-care, finance, content, and notification foreign keys in information_schema.',
         $missingRelationships === [] ? 'passed' : 'failed',
         $missingRelationships === [] ? 'All required application foreign keys are present.' : 'Missing relationships: ' . implode(', ', $missingRelationships),
-        'database/initial_schema.sql; public_html/api/auth/004_super_admin_bootstrap.sql',
+        'database/initial_schema.sql',
         'Apply the reviewed owning-module schema migration after checking existing data for orphaned references.',
         true
     );
@@ -583,7 +583,7 @@ function initialSuperAdminHealthCheck(PDO $db, string $publicRoot, array $setupS
         'Verifies the canonical role and required permission records; safe missing role/grant metadata is repaired inside the provisioning transaction.',
         $roleMappingStatus,
         $roleMappingResult,
-        'public_html/api/auth/super_admin_bootstrap_service.php; public_html/api/auth/002_central_rbac.sql',
+        'public_html/api/auth/super_admin_bootstrap_service.php; database/initial_schema.sql',
         'No manual repair required for the canonical role or grants; inactive role records or missing permission definitions require the reviewed RBAC migration.',
         $roleMappingBlocks
     );
@@ -752,7 +752,7 @@ function initialSuperAdminHealthCheck(PDO $db, string $publicRoot, array $setupS
         'Checks known migration failures. The legacy schema_migrations ledger does not track every module DDL migration.',
         $migrationState,
         $migrationResult,
-        'public_html/api/migrate.php; database/initial_schema.sql',
+        'database/initial_schema.sql',
         'Resolve recorded failed/pending migrations with the owning module migration; do not replay arbitrary SQL against production.',
         $migrationBlocksInstall
     );

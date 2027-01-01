@@ -16,6 +16,9 @@ $admin = requireAuth();
 if (($admin['session_type'] ?? '') !== 'admin_content') {
     errorResponse('Portal admin session required.', 403);
 }
+if (($admin['role'] ?? '') === 'super_admin' && !isCanonicalSuperAdmin($admin)) {
+    errorResponse('Super Admin configuration conflict.', 409);
+}
 
 successResponse([
     'admin' => [

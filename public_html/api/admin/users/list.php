@@ -2,9 +2,7 @@
 require_once __DIR__ . '/../../auth/middleware.php';
 handleCors();
 requireMethod('GET');
-$admin=requireAdmin();
-$ifSuperAdmin = ($admin['session_type'] ?? '') === 'admin_content' && ($admin['role'] ?? '') === 'super_admin';
-if (!$ifSuperAdmin) errorResponse('Only the Super Admin can list administrator accounts.',403);
+requireSuperAdmin();
 $db=Database::getInstance();
 
 $page=max(1,(int)getParam('page',1));

@@ -4,7 +4,7 @@ require_once __DIR__ . '/../helpers.php';
 require_once __DIR__ . '/../auth/middleware.php';
 
 function footerAdmin(): array {
-    return requirePermission('manage_footer');
+    return requireSuperAdmin();
 }
 
 function footerAdminUserId(array $user): ?int {

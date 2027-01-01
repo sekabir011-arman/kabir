@@ -76,24 +76,45 @@ try {
     );
     $roleStmt->execute([':account_type' => 'admin_account', ':account_id' => (int) $admin['id']]);
     $role = $roleStmt->fetchColumn();
-    $validAdminRoles = [
-        'super_admin',
-        'system_admin',
-        'admin',
-        'administrator',
-        'content_admin',
-        'appointment_admin',
-        'finance_admin',
-        'medical_education_admin',
-    ];
-    if (!is_string($role) || !in_array($role, $validAdminRoles, true)) {
+    if (!is_string($role) || $role !== 'super_admin') {
         logAudit(null, null, 'failed_admin_login', 'admin', $admin['id'], null, [
             'reason' => 'missing_or_invalid_active_role',
         ]);
         errorResponse('This administrator account has no valid active role assignment.', 403);
     }
 
-    if (session_status() !== PHP_SESSION_ACTIVE || !session_regenerate_id(true)) {
+    if ($role === 'super_admin') {
+        $lockStmt = $db->prepare(
+            'SELECT account_id FROM super_admin_bootstrap_lock WHERE id = 1'
+        );
+        $lockStmt->execute();
+        $lockedAccountId = $lockStmt->fetchColumn();
+        if ($lockedAccountId === false || (int) $lockedAccountId !== (int) $admin['id']) {
+            logAudit(null, null, 'failed_admin_login', 'admin', $admin['id'], null, [
+                'reason' => 'account_is_not_canonical_super_admin',
+            ]);
+            errorResponse('This account is not the canonical Super Admin.', 403);
+        }
+
+        $superCountStmt = $db->prepare(
+            'SELECT COUNT(DISTINCT ar.account_id)
+             FROM admin_account_roles ar
+             JOIN admin_roles r ON r.id = ar.role_id
+             WHERE ar.account_type = \'admin_account\'
+               AND r.slug = \'super_admin\'
+               AND r.is_active = 1'
+        );
+        $superCountStmt->execute();
+        if ((int) $superCountStmt->fetchColumn() !== 1) {
+            logAudit(null, null, 'failed_admin_login', 'admin', $admin['id'], null, [
+                'reason' => 'multiple_or_missing_super_admin_accounts',
+            ]);
+            errorResponse('Super Admin configuration conflict. Login has been blocked.', 409);
+        }
+    }
+
+    if (startAuthSession() === '' || session_status() !== PHP_SESSION_ACTIVE
+        || !session_regenerate_id(true)) {
         error_log('Admin login could not regenerate the PHP session ID.');
         errorResponse('Unable to establish a secure login session.', 500);
     }

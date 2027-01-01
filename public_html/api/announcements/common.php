@@ -5,14 +5,7 @@ require_once __DIR__ . '/../auth/middleware.php';
 require_once __DIR__ . '/authorization.php';
 
 function announcementAdmin(): array {
-    $user = requireAuth();
-    if (!isAnnouncementAdministrator($user)) {
-        errorResponse('Only Super Admin and authorized Administrator accounts can manage announcements.', 403);
-    }
-    if (!hasPermission($user, 'manage_announcements')) {
-        errorResponse('You do not have permission to manage announcements.', 403);
-    }
-    return $user;
+    return requireSuperAdmin();
 }
 
 function announcementUserId(array $user): ?int {

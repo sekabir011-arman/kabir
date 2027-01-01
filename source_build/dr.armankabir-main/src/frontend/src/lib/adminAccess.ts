@@ -27,16 +27,8 @@ export function canAccessAdminSection(
 	principal: AdminPrincipal,
 	section: AdminSection,
 ): boolean {
-	if (principal === "system-admin") return true;
 	if (principal === "super-admin") return true;
-	return (
-		principal === "content-admin" &&
-		(section === "dashboard" ||
-			section === "content" ||
-			section === "footer" ||
-			section === "doctorProfiles" ||
-			section === "publicNavigation")
-	);
+	return false;
 }
 
 export function getAdminPrincipal(
@@ -44,13 +36,6 @@ export function getAdminPrincipal(
 	currentRole: string | null | undefined,
 ): AdminPrincipal {
 	if (currentRole === "super_admin") return "super-admin";
-	if (["admin", "system_admin", "administrator"].includes(currentRole ?? "")) {
-		return "system-admin";
-	}
-	if (["admin_content", "content_admin"].includes(currentRole ?? "")) {
-		return "content-admin";
-	}
-	if (isContentAdmin && !currentRole) return "content-admin";
 	return "other";
 }
 
@@ -74,24 +59,11 @@ const adminSectionByPath: Record<string, AdminSection> = {
 	"/Admin/PublicNavigation": "publicNavigation",
 };
 
-const contentAdminPaths = new Set([
-	"/",
-	"/Dashboard",
-	"/Admin",
-	"/Admin/Content",
-	"/Admin/Footer",
-	"/Admin/DoctorProfiles",
-	"/Admin/PublicNavigation",
-]);
-
 export function canAccessAdminPath(
 	principal: AdminPrincipal,
 	pathname: string,
 ): boolean {
-	if (principal === "content-admin") {
-		return contentAdminPaths.has(pathname);
-	}
-
+	if (principal !== "super-admin") return false;
 	const section = adminSectionByPath[pathname];
 	return !section || canAccessAdminSection(principal, section);
 }

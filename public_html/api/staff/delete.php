@@ -13,7 +13,7 @@ require_once __DIR__ . '/../auth/middleware.php';
 handleCors();
 requireMethod('POST');
 
-$user = requirePermission('staff.deactivate');
+$user = requireSuperAdmin();
 $input = getJsonInput();
 
 $id = (int)($input['id'] ?? null);

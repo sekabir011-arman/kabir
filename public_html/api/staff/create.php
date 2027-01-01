@@ -12,7 +12,7 @@ require_once __DIR__ . '/../auth/middleware.php';
 handleCors();
 requireMethod('POST');
 
-$user = requirePermission('staff.create');
+$user = requireSuperAdmin();
 $input = getJsonInput();
 
 // Validate required fields

@@ -19,7 +19,7 @@ $category = getParam('category');
 $difficulty = getParam('difficulty');
 $status = getParam('status');
 if (!empty($status) && $status !== 'published') {
-    requirePermission('manage_homepage_content');
+    requireSuperAdmin();
 }
 $search = getParam('search');
 $page = max(1, (int)getParam('page', 1));

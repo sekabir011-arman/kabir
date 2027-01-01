@@ -5,7 +5,7 @@ require_once __DIR__ . '/middleware.php';
 
 handleCors();
 requireMethod('POST');
-$admin = requirePermission('manage_users');
+$admin = requireSuperAdmin();
 requireCsrfToken();
 $input = getJsonInput();
 $missing = validateRequired($input,['user_id']);

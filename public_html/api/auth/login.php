@@ -88,6 +88,12 @@ try {
     if ($user['role'] === 'student') {
         errorResponse('Student accounts must sign in through the classroom portal.', 403);
     }
+    if (in_array($user['role'], ['admin', 'system_admin', 'administrator', 'super_admin'], true)) {
+        logAudit($user['id'], null, 'failed_login', 'user', $user['id'], null, [
+            'reason' => 'legacy_administrator_login_disabled',
+        ]);
+        errorResponse('Administrator accounts must use the Super Admin login portal.', 403);
+    }
 
     // Regenerate PHP session ID to prevent session fixation
     if (session_status() === PHP_SESSION_ACTIVE) {

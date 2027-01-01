@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS admin_accounts (
     username        VARCHAR(255) NOT NULL UNIQUE,
     password_hash   VARCHAR(255) NOT NULL,
     display_name    VARCHAR(255) NOT NULL,
+    is_demo         TINYINT(1) NOT NULL DEFAULT 0,
     is_active       TINYINT(1) NOT NULL DEFAULT 1,
     approval_status ENUM('pending','approved','rejected','suspended','deactivated') NOT NULL DEFAULT 'approved',
     email           VARCHAR(255) NULL,
@@ -223,6 +224,7 @@ CREATE TABLE IF NOT EXISTS classroom_courses (
             difficulty ENUM('beginner', 'intermediate', 'advanced') DEFAULT 'beginner',
             thumbnail_url VARCHAR(500) DEFAULT NULL,
             instructor_id BIGINT UNSIGNED NOT NULL,
+            is_demo TINYINT(1) NOT NULL DEFAULT 0,
             doctor_profile_id BIGINT UNSIGNED NULL,
             ownership_status VARCHAR(20) NOT NULL DEFAULT 'unassigned',
             status ENUM('draft', 'published', 'archived') NOT NULL DEFAULT 'draft',
@@ -587,6 +589,58 @@ CREATE TABLE IF NOT EXISTS learning_video_patient_activity (
   INDEX ix_activity_patient (patient_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Paid-video purchases, access grants, and playback progress
+CREATE TABLE IF NOT EXISTS learning_video_purchases (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id BIGINT UNSIGNED NOT NULL,
+  video_id BIGINT UNSIGNED NOT NULL,
+  payment_status VARCHAR(32) NOT NULL DEFAULT 'pending',
+  amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  currency VARCHAR(8) NOT NULL DEFAULT 'BDT',
+  payment_reference VARCHAR(255) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY ix_video_purchase_user_video (user_id, video_id),
+  KEY ix_video_purchase_status (payment_status),
+  CONSTRAINT fk_video_purchase_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_video_purchase_video FOREIGN KEY (video_id) REFERENCES learning_videos(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS learning_video_grants (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id BIGINT UNSIGNED NOT NULL,
+  video_id BIGINT UNSIGNED NOT NULL,
+  purchase_id BIGINT UNSIGNED NULL,
+  grant_type VARCHAR(32) NOT NULL,
+  status VARCHAR(32) NOT NULL DEFAULT 'active',
+  valid_from DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  valid_until DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY ix_video_grant_user_video (user_id, video_id, status),
+  KEY ix_video_grant_validity (valid_from, valid_until),
+  CONSTRAINT fk_video_grant_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_video_grant_video FOREIGN KEY (video_id) REFERENCES learning_videos(id) ON DELETE CASCADE,
+  CONSTRAINT fk_video_grant_purchase FOREIGN KEY (purchase_id) REFERENCES learning_video_purchases(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS learning_video_progress (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id BIGINT UNSIGNED NOT NULL,
+  video_id BIGINT UNSIGNED NOT NULL,
+  seconds_watched INT UNSIGNED NOT NULL DEFAULT 0,
+  completed_at DATETIME NULL,
+  last_accessed_at DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_video_progress_user_video (user_id, video_id),
+  CONSTRAINT fk_video_progress_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_video_progress_video FOREIGN KEY (video_id) REFERENCES learning_videos(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- learning_video_recommendation_instructions
 CREATE TABLE IF NOT EXISTS learning_video_recommendation_instructions (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -637,7 +691,7 @@ CREATE TABLE IF NOT EXISTS learning_video_resources (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- learning_videos
-CREATE TABLE IF NOT EXISTS learning_videos (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, title VARCHAR(255) NOT NULL, description TEXT NULL, detailed_description TEXT NULL, category VARCHAR(120) NOT NULL, category_id BIGINT UNSIGNED NULL, youtube_video_id VARCHAR(32) NOT NULL, youtube_url VARCHAR(1000) NOT NULL, thumbnail_url VARCHAR(500) NULL, duration_seconds INT UNSIGNED NOT NULL DEFAULT 0, access_type VARCHAR(16) NOT NULL DEFAULT 'free', price DECIMAL(12,2) NOT NULL DEFAULT 0.00, currency VARCHAR(8) NOT NULL DEFAULT 'BDT', language VARCHAR(20) NULL, is_published TINYINT(1) NOT NULL DEFAULT 0, publication_status VARCHAR(20) NOT NULL DEFAULT 'draft', is_featured TINYINT(1) NOT NULL DEFAULT 0, display_order INT NOT NULL DEFAULT 0, deleted_at DATETIME NULL, archived_at DATETIME NULL, created_by BIGINT UNSIGNED NULL, updated_by BIGINT UNSIGNED NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY (id), KEY idx_learning_video_publication (is_published,publication_status,deleted_at), KEY idx_learning_video_category (category), KEY idx_learning_video_updated (updated_at), KEY idx_learning_video_created_by (created_by), UNIQUE KEY uq_learning_video_youtube_id (youtube_video_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS learning_videos (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, title VARCHAR(255) NOT NULL, description TEXT NULL, detailed_description TEXT NULL, category VARCHAR(120) NOT NULL, category_id BIGINT UNSIGNED NULL, youtube_video_id VARCHAR(32) NOT NULL, youtube_url VARCHAR(1000) NOT NULL, thumbnail_url VARCHAR(500) NULL, duration_seconds INT UNSIGNED NOT NULL DEFAULT 0, access_type VARCHAR(16) NOT NULL DEFAULT 'free', price DECIMAL(12,2) NOT NULL DEFAULT 0.00, currency VARCHAR(8) NOT NULL DEFAULT 'BDT', language VARCHAR(20) NULL, is_demo TINYINT(1) NOT NULL DEFAULT 0, is_published TINYINT(1) NOT NULL DEFAULT 0, publication_status VARCHAR(20) NOT NULL DEFAULT 'draft', is_featured TINYINT(1) NOT NULL DEFAULT 0, display_order INT NOT NULL DEFAULT 0, deleted_at DATETIME NULL, archived_at DATETIME NULL, created_by BIGINT UNSIGNED NULL, updated_by BIGINT UNSIGNED NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY (id), KEY idx_learning_video_publication (is_published,publication_status,deleted_at), KEY idx_learning_video_category (category), KEY idx_learning_video_updated (updated_at), KEY idx_learning_video_created_by (created_by), UNIQUE KEY uq_learning_video_youtube_id (youtube_video_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- password_reset_tokens
 CREATE TABLE IF NOT EXISTS password_reset_tokens (
@@ -831,6 +885,7 @@ CREATE TABLE IF NOT EXISTS staff_profiles (
     employment_type VARCHAR(32) NOT NULL DEFAULT 'full_time',
     joining_date DATE NULL,
     employment_status VARCHAR(32) NOT NULL DEFAULT 'active',
+    is_demo TINYINT(1) NOT NULL DEFAULT 0,
     emergency_contact VARCHAR(255) NULL,
     address TEXT NULL,
     created_by BIGINT UNSIGNED NULL,
@@ -881,6 +936,7 @@ CREATE TABLE IF NOT EXISTS testimonial_status_history (
 CREATE TABLE IF NOT EXISTS testimonials (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   legacy_id VARCHAR(191) NULL,
+  is_demo TINYINT(1) NOT NULL DEFAULT 0,
   patient_name VARCHAR(255) NULL,
   patient_name_bn VARCHAR(255) NULL,
   display_name VARCHAR(255) NULL,
@@ -927,6 +983,7 @@ CREATE TABLE IF NOT EXISTS users (
     email VARCHAR(255) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
     full_name VARCHAR(255) NOT NULL,
+    is_demo TINYINT(1) NOT NULL DEFAULT 0,
     name_bn VARCHAR(255) DEFAULT NULL,
     role VARCHAR(64) NOT NULL,
     specialization VARCHAR(255) DEFAULT NULL,
@@ -968,6 +1025,7 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS doctor_profiles (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   slug VARCHAR(191) NOT NULL,
+  is_demo TINYINT(1) NOT NULL DEFAULT 0,
   doctor_key VARCHAR(50) NULL,
   user_id BIGINT UNSIGNED NULL,
   account_email VARCHAR(255) NULL,
@@ -1268,6 +1326,7 @@ CREATE TABLE IF NOT EXISTS classroom_quiz_questions (
 CREATE TABLE IF NOT EXISTS classroom_students (
             id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             user_id BIGINT UNSIGNED NOT NULL UNIQUE,
+            is_demo TINYINT(1) NOT NULL DEFAULT 0,
             student_id VARCHAR(50) NOT NULL UNIQUE,
             requested_doctor_profile_id BIGINT UNSIGNED NULL,
             full_name VARCHAR(255) NOT NULL,
@@ -1338,6 +1397,7 @@ CREATE TABLE IF NOT EXISTS doctor_chambers (
     name_en VARCHAR(255) NULL,
     name_bn VARCHAR(255) NULL,
     address_en TEXT NULL,
+    is_demo TINYINT(1) NOT NULL DEFAULT 0,
     address_bn TEXT NULL,
     phone VARCHAR(50) NULL,
     emergency_phone VARCHAR(50) NULL,
@@ -1464,6 +1524,7 @@ CREATE TABLE IF NOT EXISTS homepage_announcements (
 CREATE TABLE IF NOT EXISTS patients (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     register_number VARCHAR(50) NOT NULL UNIQUE,
+    is_demo TINYINT(1) NOT NULL DEFAULT 0,
     full_name VARCHAR(255) NOT NULL,
     name_bn VARCHAR(255) DEFAULT NULL,
     date_of_birth DATE DEFAULT NULL,
@@ -1860,6 +1921,7 @@ CREATE TABLE IF NOT EXISTS ward_round_amendments (
 -- doctor_id uses users.id; doctor_profile_id uses doctor_profiles.id. A Visit is not an appointment.
 CREATE TABLE IF NOT EXISTS appointments (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    is_demo TINYINT(1) NOT NULL DEFAULT 0,
     patient_id BIGINT UNSIGNED NOT NULL,
     patient_name VARCHAR(255) DEFAULT NULL,
     patient_phone VARCHAR(50) DEFAULT NULL,
@@ -2157,6 +2219,7 @@ CREATE TABLE IF NOT EXISTS doctor_schedules (
 -- invoices
 CREATE TABLE IF NOT EXISTS invoices (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    is_demo TINYINT(1) NOT NULL DEFAULT 0,
     patient_id BIGINT UNSIGNED NOT NULL,
     invoice_number VARCHAR(50) NOT NULL UNIQUE,
     invoice_date DATE NOT NULL,
@@ -2185,6 +2248,7 @@ CREATE TABLE IF NOT EXISTS invoices (
 -- notifications
 CREATE TABLE IF NOT EXISTS notifications (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    is_demo TINYINT(1) NOT NULL DEFAULT 0,
     user_id BIGINT UNSIGNED DEFAULT NULL COMMENT 'NULL = broadcast to all',
     patient_id BIGINT UNSIGNED DEFAULT NULL,
     type ENUM('alert', 'reminder', 'handover', 'lab_result', 'appointment', 'system', 'message') NOT NULL,
@@ -2227,6 +2291,7 @@ CREATE TABLE IF NOT EXISTS patient_login (
     patient_id      BIGINT UNSIGNED NOT NULL UNIQUE,
     phone           VARCHAR(50) NOT NULL UNIQUE,
     password_hash   VARCHAR(255) NOT NULL,
+    is_demo         TINYINT(1) NOT NULL DEFAULT 0,
     full_name       VARCHAR(255) DEFAULT NULL,
     name_bn         VARCHAR(255) DEFAULT NULL,
     status          ENUM('pending', 'approved', 'rejected', 'suspended', 'deactivated') NOT NULL DEFAULT 'pending',
@@ -2251,6 +2316,7 @@ CREATE TABLE IF NOT EXISTS patient_login (
 -- payments
 CREATE TABLE IF NOT EXISTS payments (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    is_demo TINYINT(1) NOT NULL DEFAULT 0,
     patient_id BIGINT UNSIGNED DEFAULT NULL,
     payment_type VARCHAR(32) NOT NULL,
     payment_method VARCHAR(32) NOT NULL DEFAULT 'cash',
@@ -3057,6 +3123,7 @@ CREATE TABLE IF NOT EXISTS doctor_profile_link_requests (
 -- Classroom enrollment and access audit
 CREATE TABLE IF NOT EXISTS classroom_enrollment_requests (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  is_demo TINYINT(1) NOT NULL DEFAULT 0,
   student_id BIGINT UNSIGNED NOT NULL,
   doctor_profile_id BIGINT UNSIGNED NOT NULL,
   status ENUM('pending','approved','rejected','revoked','suspended') NOT NULL DEFAULT 'pending',

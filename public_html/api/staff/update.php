@@ -12,7 +12,7 @@ require_once __DIR__ . '/../auth/middleware.php';
 handleCors();
 requireMethod('POST');
 
-$user = requirePermission('staff.update');
+$user = requireSuperAdmin();
 $input = getJsonInput();
 
 $id = (int)($input['id'] ?? 0);

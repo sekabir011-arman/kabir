@@ -6,7 +6,7 @@ require_once __DIR__ . '/../auth/middleware.php';
 
 function publicContentAdmin(): array
 {
-    return requirePermission('manage_homepage_content');
+    return requireSuperAdmin();
 }
 
 function publicContentKey(string $key): string

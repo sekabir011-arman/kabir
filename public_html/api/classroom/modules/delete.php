@@ -4,7 +4,7 @@ require_once __DIR__ . '/../../helpers.php';
 require_once __DIR__ . '/../../auth/middleware.php';
 handleCors();
 requireMethod('POST');
-$user=requirePermission('manage_homepage_content');
+$user=requireSuperAdmin();
 requireCsrfToken();
 $input=getJsonInput();
 $id=filter_var($input['id']??null,FILTER_VALIDATE_INT);

@@ -20,20 +20,10 @@ const adminSections: AdminSection[] = [
 ];
 
 describe("admin section access", () => {
-	it("limits Content Admin to dashboard and website content", () => {
-		expect(
-			adminSections.filter((section) =>
-				canAccessAdminSection("content-admin", section),
-			),
-		).toEqual(["dashboard", "content"]);
-		expect(canAccessAdminSection("content-admin", "staff")).toBe(false);
-		expect(canAccessAdminSection("content-admin", "history")).toBe(false);
-		expect(canAccessAdminSection("content-admin", "settings")).toBe(false);
-	});
-
-	it("allows system admins to access the configured admin sections", () => {
+	it("denies ordinary Content Admin and legacy System Admin principals", () => {
 		for (const section of adminSections) {
-			expect(canAccessAdminSection("system-admin", section)).toBe(true);
+			expect(canAccessAdminSection("content-admin", section)).toBe(false);
+			expect(canAccessAdminSection("system-admin", section)).toBe(false);
 		}
 	});
 
@@ -43,16 +33,17 @@ describe("admin section access", () => {
 		}
 	});
 
-	it("resolves Content Admin and Full System Admin as separate principals", () => {
-		expect(getAdminPrincipal(true, null)).toBe("content-admin");
-		expect(getAdminPrincipal(false, "admin")).toBe("system-admin");
+	it("resolves only the canonical Super Admin as an administrator principal", () => {
+		expect(getAdminPrincipal(true, null)).toBe("other");
+		expect(getAdminPrincipal(false, "admin")).toBe("other");
+		expect(getAdminPrincipal(false, "content_admin")).toBe("other");
+		expect(getAdminPrincipal(false, "system_admin")).toBe("other");
 		expect(getAdminPrincipal(true, "super_admin")).toBe("super-admin");
-		expect(getAdminPrincipal(true, "system_admin")).toBe("system-admin");
 		expect(getAdminPrincipal(true, "doctor")).toBe("other");
 	});
 
 	it("blocks Content Admin direct URLs outside the approved routes", () => {
-		expect(canAccessAdminPath("content-admin", "/Admin/Content")).toBe(true);
+		expect(canAccessAdminPath("content-admin", "/Admin/Content")).toBe(false);
 		expect(canAccessAdminPath("content-admin", "/Admin/Announcements")).toBe(
 			false,
 		);
@@ -62,7 +53,7 @@ describe("admin section access", () => {
 		expect(canAccessAdminPath("content-admin", "/MedicalCalculators")).toBe(
 			false,
 		);
-		expect(canAccessAdminPath("system-admin", "/Admin/Settings")).toBe(true);
+		expect(canAccessAdminPath("system-admin", "/Admin/Settings")).toBe(false);
 		expect(canAccessAdminPath("super-admin", "/Admin/Announcements")).toBe(
 			true,
 		);
@@ -70,9 +61,9 @@ describe("admin section access", () => {
 		expect(canAccessAdminPath("other", "/Admin/Settings")).toBe(false);
 	});
 
-	it("allows Super Admin and System Admin announcement management, but denies Content Admin", () => {
+	it("allows only Super Admin announcement management", () => {
 		expect(canAccessAdminSection("super-admin", "announcements")).toBe(true);
 		expect(canAccessAdminSection("content-admin", "announcements")).toBe(false);
-		expect(canAccessAdminSection("system-admin", "announcements")).toBe(true);
+		expect(canAccessAdminSection("system-admin", "announcements")).toBe(false);
 	});
 });

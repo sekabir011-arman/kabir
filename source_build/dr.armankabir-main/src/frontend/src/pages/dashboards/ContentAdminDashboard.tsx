@@ -11,12 +11,7 @@ import { Globe2, Images, MessageSquareQuote, Video } from "lucide-react";
 
 export default function ContentAdminDashboard() {
 	const { admin } = useAdminAuth();
-	const canManageHero = [
-		"super_admin",
-		"system_admin",
-		"admin",
-		"administrator",
-	].includes(admin?.role ?? "");
+	const canManageHero = admin?.role === "super_admin";
 	const {
 		config,
 		updateHero,

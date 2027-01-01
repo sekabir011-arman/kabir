@@ -8,8 +8,8 @@ function assertAnnouncementAccess(bool $expected, array $account, string $label)
     }
 }
 
-assertAnnouncementAccess(true, ['session_type' => 'user', 'role' => 'admin'], 'Administrator user is allowed');
-assertAnnouncementAccess(true, ['session_type' => 'admin_content', 'role' => 'system_admin'], 'System Administrator account is allowed');
+assertAnnouncementAccess(false, ['session_type' => 'user', 'role' => 'admin'], 'Administrator user is denied');
+assertAnnouncementAccess(false, ['session_type' => 'admin_content', 'role' => 'system_admin'], 'System Administrator account is denied');
 assertAnnouncementAccess(true, ['session_type' => 'admin_content', 'role' => 'super_admin'], 'Super Admin is allowed');
 assertAnnouncementAccess(false, ['session_type' => 'admin_content', 'role' => 'content_admin'], 'Content Admin is denied');
 assertAnnouncementAccess(false, ['session_type' => 'user', 'role' => 'doctor'], 'Clinical account is denied');

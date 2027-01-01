@@ -3,7 +3,7 @@ require_once __DIR__ . '/../helpers.php';
 require_once __DIR__ . '/../auth/middleware.php';
 
 function testimonialAdmin(): array {
-    return requirePermission('manage_homepage_content');
+    return requireSuperAdmin();
 }
 
 function testimonialRequirePermission(array $admin, string $permission): void {

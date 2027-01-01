@@ -26,10 +26,7 @@ function classroomTableExists(PDO $db, string $table): bool
 
 function classroomAdminActor(array $actor): bool
 {
-    $role = (string) ($actor['role'] ?? '');
-    $sessionType = (string) ($actor['session_type'] ?? '');
-    return $sessionType === 'admin_content'
-        || in_array($role, ['admin', 'super_admin', 'system_admin'], true);
+    return isCanonicalSuperAdmin($actor);
 }
 
 function classroomRequireProfileForActor(PDO $db, array $actor, mixed $requested = null): array

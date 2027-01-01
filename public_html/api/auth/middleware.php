@@ -146,16 +146,7 @@ function getAuthUser(): ?array {
         $stmt->execute([':token' => $token, ':token_hash' => $tokenHash]);
         $admin = $stmt->fetch();
         
-        $validAdminRoles = [
-            'super_admin',
-            'system_admin',
-            'admin',
-            'administrator',
-            'content_admin',
-            'appointment_admin',
-            'finance_admin',
-            'medical_education_admin',
-        ];
+        $validAdminRoles = ['super_admin'];
         if ($admin
             && is_string($admin['account_role'] ?? null)
             && in_array($admin['account_role'], $validAdminRoles, true)
@@ -185,6 +176,64 @@ function sanitizeAuthUser(array $user): array {
 }
 
 /**
+ * Return true only for the bootstrap-locked, active Super Admin account.
+ *
+ * This intentionally does not accept a role label by itself.  An ordinary
+ * account cannot become Super Admin by requesting or receiving the role at
+ * runtime.
+ */
+function isCanonicalSuperAdmin(array $user): bool {
+    if (($user['session_type'] ?? '') !== 'admin_content'
+        || ($user['role'] ?? '') !== 'super_admin'
+        || (int) ($user['id'] ?? 0) < 1) {
+        return false;
+    }
+
+    try {
+        $db = Database::getInstance();
+        $lock = $db->prepare(
+            'SELECT account_id FROM super_admin_bootstrap_lock WHERE id = 1'
+        );
+        $lock->execute();
+        $lockedAccountId = $lock->fetchColumn();
+        if ($lockedAccountId === false || (int) $lockedAccountId !== (int) $user['id']) {
+            return false;
+        }
+
+        $roleCount = $db->prepare(
+            'SELECT COUNT(DISTINCT ar.account_id)
+             FROM admin_account_roles ar
+             JOIN admin_roles r ON r.id = ar.role_id
+             WHERE ar.account_type = \'admin_account\'
+               AND r.slug = \'super_admin\'
+               AND r.is_active = 1'
+        );
+        $roleCount->execute();
+        if ((int) $roleCount->fetchColumn() !== 1) {
+            return false;
+        }
+
+        $accountRole = $db->prepare(
+            'SELECT COUNT(*)
+             FROM admin_account_roles ar
+             JOIN admin_roles r ON r.id = ar.role_id
+             JOIN admin_accounts a ON a.id = ar.account_id
+             WHERE ar.account_type = \'admin_account\'
+               AND ar.account_id = :account_id
+               AND r.slug = \'super_admin\'
+               AND r.is_active = 1
+               AND a.is_active = 1
+               AND a.approval_status = \'approved\''
+        );
+        $accountRole->execute([':account_id' => (int) $user['id']]);
+        return (int) $accountRole->fetchColumn() === 1;
+    } catch (Throwable $e) {
+        error_log('Canonical Super Admin verification failed: ' . $e->getMessage());
+        return false;
+    }
+}
+
+/**
  * Require authentication. Sends 401 if not authenticated.
  */
 function requireAuth(): array {
@@ -194,6 +243,21 @@ function requireAuth(): array {
     }
     authorizeApiEndpoint($user);
     requireCsrfToken();
+    return $user;
+}
+
+/**
+ * Require the single bootstrap-locked Super Admin account.
+ *
+ * This guard is intended for all administrator-only mutations and public
+ * website publishing operations.  It must not be used for ordinary doctor,
+ * patient, or classroom authorization.
+ */
+function requireSuperAdmin(): array {
+    $user = requireAuth();
+    if (!isCanonicalSuperAdmin($user)) {
+        errorResponse('Only the canonical Super Admin can perform this operation.', 403);
+    }
     return $user;
 }
 
@@ -302,23 +366,7 @@ function hasPermission(array $user, string $permission): bool {
         );
         $permissionStmt->execute([':key_name'=>$permission]);
         $permissionId=(int)$permissionStmt->fetchColumn();
-        $isSuperAdmin = false;
-        if ($accountType === 'admin_account' && ($user['role'] ?? '') === 'super_admin') {
-            $superAdminRole = $db->prepare(
-                'SELECT COUNT(*)
-                 FROM admin_account_roles ar
-                 JOIN admin_roles r ON r.id = ar.role_id
-                 JOIN admin_accounts a ON a.id = ar.account_id
-                 WHERE ar.account_type = \'admin_account\'
-                   AND ar.account_id = :account_id
-                   AND r.slug = \'super_admin\'
-                   AND r.is_active = 1
-                   AND a.is_active = 1
-                   AND a.approval_status = \'approved\''
-            );
-            $superAdminRole->execute([':account_id' => $accountId]);
-            $isSuperAdmin = (int) $superAdminRole->fetchColumn() === 1;
-        }
+        $isSuperAdmin = $accountType === 'admin_account' && isCanonicalSuperAdmin($user);
         if ($permissionId > 0) {
             $override=$db->prepare(
                 'SELECT effect FROM admin_permission_overrides
@@ -370,6 +418,17 @@ function hasPermission(array $user, string $permission): bool {
         if ($isSuperAdmin) return true;
     } catch (Throwable $e) {
         // Central tables may not be migrated yet; keep existing compatibility permissions.
+    }
+
+    // Administrator accounts must receive permissions only from the canonical
+    // RBAC registry.  Legacy role-name fallbacks must not grant admin authority
+    // to an ordinary account or a forged super_admin role label.
+    if (($user['rbac_account_type'] ?? '') === 'admin_account'
+        || ($user['session_type'] ?? '') === 'admin_content') {
+        if (isCanonicalSuperAdmin($user)) {
+            return true;
+        }
+        return false;
     }
 
     // Role-based permissions

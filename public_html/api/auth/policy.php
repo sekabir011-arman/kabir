@@ -60,6 +60,20 @@ function authorizeApiEndpoint(array $user): void {
     $endpoint = currentApiEndpoint();
     $role = $user['role'];
 
+    if (($user['session_type'] ?? '') === 'user'
+        && in_array($role, ['admin', 'system_admin', 'administrator', 'super_admin'], true)) {
+        errorResponse('Legacy administrator roles are disabled. Use the canonical Super Admin session.', 403);
+    }
+
+    if (($user['session_type'] ?? '') === 'admin_content') {
+        if ($role !== 'super_admin') {
+            errorResponse('Ordinary administrator accounts cannot access administration APIs.', 403);
+        }
+        if (!isCanonicalSuperAdmin($user)) {
+            errorResponse('The authenticated Super Admin session is not canonical.', 409);
+        }
+    }
+
     if ($role === 'patient'
         && $endpoint === 'patients/history.php'
         && in_array(strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')), ['GET','POST'], true)) {

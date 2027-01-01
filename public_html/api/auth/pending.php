@@ -16,7 +16,7 @@ require_once __DIR__ . '/middleware.php';
 handleCors();
 requireMethod('GET');
 
-$user = requirePermission('manage_users');
+$user = requireSuperAdmin();
 
 try {
     $db = Database::getInstance();

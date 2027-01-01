@@ -2,12 +2,7 @@
 require_once __DIR__ . '/../../auth/middleware.php';
 handleCors();
 requireMethod('POST');
-$admin=requireAdmin();
-if (($admin['session_type'] ?? '') !== 'admin_content'
-    || ($admin['role'] ?? '') !== 'super_admin'
-    || !hasPermission($admin, 'create_admin')) {
-    errorResponse('Only the Super Admin can create administrator accounts.',403);
-}
+$admin=requireSuperAdmin();
 requireCsrfToken();
 $input=getJsonInput();
 $username=trim((string)($input['username']??''));
@@ -26,9 +21,7 @@ $id=(int)$db->lastInsertId();
 $roleSlug=trim((string)($input['role_slug']??''));
 if($roleSlug!==''&&$roleSlug==='super_admin')errorResponse('Super Admin role must be assigned through a separate privileged bootstrap process.',403);
 if($roleSlug!==''&&in_array($roleSlug,['system_admin','content_admin','appointment_admin','finance_admin','medical_education_admin'],true)){
-$role=$db->prepare('SELECT id FROM admin_roles WHERE slug=:slug');$role->execute([':slug'=>$roleSlug]);$roleId=(int)$role->fetchColumn();
-if($roleId)$db->prepare('INSERT IGNORE INTO admin_account_roles(account_type,account_id,role_id,created_by) VALUES(\'admin_account\',:account_id,:role_id,:created_by)')
-->execute([':account_id'=>$id,':role_id'=>$roleId,':created_by'=>(int)$admin['id']]);
+errorResponse('Ordinary administrator account creation is disabled. The Super Admin is the sole administrator.',409);
 }
 logAudit((int)$admin['id'],null,'create','admin',$id,null,['username'=>$username,'display_name'=>$displayName,'role'=>$roleSlug]);
 $db->commit();

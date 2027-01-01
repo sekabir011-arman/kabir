@@ -2,8 +2,7 @@
 require_once __DIR__ . '/../../auth/middleware.php';
 handleCors();
 requireMethod('GET');
-$admin=requireAdmin();
-if(!hasPermission($admin,'view_audit_logs'))errorResponse('You do not have permission to view audit logs.',403);
+requireSuperAdmin();
 $db=Database::getInstance();
 $page=max(1,(int)getParam('page',1));$limit=min(100,max(1,(int)getParam('limit',24)));$offset=($page-1)*$limit;
 $count=$db->query("SELECT COUNT(*) FROM audit_logs")->fetchColumn();

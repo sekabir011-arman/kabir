@@ -3,11 +3,8 @@ require_once __DIR__ . '/../../auth/middleware.php';
 
 handleCors();
 requireMethod('POST');
-$admin = requirePermission('create_admin');
+$admin = requireSuperAdmin();
 requireCsrfToken();
-if (($admin['session_type'] ?? '') !== 'admin_content' || ($admin['role'] ?? '') !== 'super_admin') {
-    errorResponse('Only the Super Admin can approve or reject administrator access requests.', 403);
-}
 
 $input = getJsonInput();
 $missing = validateRequired($input, ['request_id', 'action']);
@@ -56,10 +53,7 @@ try {
         successResponse(['request_id' => $requestId, 'status' => 'rejected'], 'Administrator access request rejected');
     }
 
-    $allowedRoleSlugs = ['system_admin', 'admin', 'content_admin', 'appointment_admin', 'finance_admin', 'medical_education_admin'];
-    if (!in_array($roleSlug, $allowedRoleSlugs, true)) {
-        errorResponse('Select an approved administrator role; Super Admin cannot be assigned from this workflow.', 422);
-    }
+    errorResponse('Ordinary administrator accounts cannot be approved. The canonical Super Admin is the sole administrator.', 409);
     $role = $db->prepare('SELECT id FROM admin_roles WHERE slug=:slug AND is_active=1 LIMIT 1');
     $role->execute([':slug' => $roleSlug]);
     $roleId = (int) $role->fetchColumn();

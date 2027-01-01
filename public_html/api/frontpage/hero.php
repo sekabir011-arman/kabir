@@ -25,16 +25,7 @@ function releaseHeroLifecycleLock(PDO $db, string $lockName): void
 
 function requireHeroAdministrator(): array
 {
-    $user = requirePermission('manage_hero_section');
-    if (!in_array((string) ($user['role'] ?? ''), [
-        'super_admin',
-        'system_admin',
-        'admin',
-        'administrator',
-    ], true)) {
-        errorResponse('Access denied. Hero management is restricted to administrators.', 403);
-    }
-    return $user;
+    return requireSuperAdmin();
 }
 
 function heroDraftFromDatabase(PDO $db, array $published): array

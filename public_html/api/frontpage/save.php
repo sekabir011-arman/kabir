@@ -14,7 +14,7 @@ require_once __DIR__ . '/storage.php';
 handleCors();
 requireMethod('POST');
 
-$user = requirePermission('manage_homepage_content');
+$user = requireSuperAdmin();
 requireCsrfToken();
 
 $input = getJsonInput();

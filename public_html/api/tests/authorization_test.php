@@ -38,6 +38,13 @@ if (!function_exists('errorResponse')) {
     }
 }
 
+if (!function_exists('isCanonicalSuperAdmin')) {
+    function isCanonicalSuperAdmin(array $user): bool {
+        return ($user['session_type'] ?? '') === 'admin_content'
+            && ($user['role'] ?? '') === 'super_admin';
+    }
+}
+
 if (!function_exists('hasPermission')) {
     function hasPermission(array $user, string $permission): bool {
         if (!isSessionRoleConsistent($user)) {
@@ -52,7 +59,6 @@ if (!function_exists('hasPermission')) {
                 'manage_patient_records', 'manage_homepage_content',
                 'manage_hero_section',
             ],
-            'admin_content' => ['manage_homepage_content'],
         ];
 
         $rolePermissions = clinicalRolePermissionDefaults();
@@ -130,7 +136,7 @@ check(isSessionRoleConsistent($systemAdmin), 'Full System Admin session identity
 check(isSessionRoleConsistent($rbacAdmin), 'RBAC administrator role is accepted only with its server-assigned account type.');
 check(!isSessionRoleConsistent(['role' => 'admin_content', 'session_type' => 'user']), 'Content Admin cannot impersonate a system user.');
 check(!isSessionRoleConsistent(['role' => 'admin', 'session_type' => 'admin_content']), 'System Admin cannot use a Content Admin session.');
-check(hasPermission($contentAdmin, 'manage_homepage_content'), 'Content Admin retains approved website content permission.');
+check(!hasPermission($contentAdmin, 'manage_homepage_content'), 'Ordinary Content Admin cannot manage website content.');
 check(!hasPermission($contentAdmin, 'manage_hero_section'), 'Content Admin cannot manage the Hero section.');
 check(!hasPermission($contentAdmin, 'manage_settings'), 'Content Admin cannot manage system settings.');
 check(!hasPermission($contentAdmin, 'view_all_patients'), 'Content Admin cannot view patient records.');
