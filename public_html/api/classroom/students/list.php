@@ -12,7 +12,7 @@ require_once __DIR__ . '/../../helpers.php';
 
 handleCors();
 requireMethod('GET');
-requireAdmin();
+requireSuperAdmin();
 
 // Optional status filter
 $status = getParam('status'); // pending, approved, rejected, suspended

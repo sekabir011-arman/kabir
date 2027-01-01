@@ -2,6 +2,16 @@
 
 ## 1. Completed source changes
 
+### Repository-wide bug fixes
+
+- Fixed canonical Super Admin role counting to require active, approved admin accounts.
+- Replaced all remaining `requireAdmin()` aliases with the canonical Super Admin guard.
+- Removed ordinary administrator creation controls from the frontend and backend.
+- Replaced doctor-profile administration/link authorization with the canonical Super Admin guard.
+- Replaced legacy classroom, patient, appointment, migration, navigation, and testimonial administration entry points with canonical Super Admin authorization.
+- Converted live schema migration endpoints to no-op compatibility responses.
+- Removed runtime `CREATE TABLE` and `ALTER TABLE` self-healing behavior from preferences and user schema helpers.
+
 ### SQL consolidation
 
 - The only application SQL file remaining is [initial_schema.sql](/workspaces/kabir/database/initial_schema.sql).

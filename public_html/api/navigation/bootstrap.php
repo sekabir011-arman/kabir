@@ -22,11 +22,7 @@ const NAVIGATION_APPROVED_ROUTES = [
 
 function navigationRequireAdmin(): array
 {
-    $user = requireAdmin();
-    if (!hasPermission($user, 'manage_navigation')) {
-        errorResponse('Navigation management permission is required.', 403);
-    }
-    return $user;
+    return requireSuperAdmin();
 }
 
 function navigationPermissionMatches(array $user, ?string $requiredPermission): bool

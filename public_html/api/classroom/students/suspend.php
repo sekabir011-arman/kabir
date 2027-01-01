@@ -12,7 +12,7 @@ require_once __DIR__ . '/../../helpers.php';
 
 handleCors();
 requireMethod('POST');
-requireAdmin();
+requireSuperAdmin();
 
 $input = getJsonInput();
 

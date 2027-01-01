@@ -364,12 +364,8 @@ function ensureUsersSchema(PDO $db): array
             return $result;
         }
 
-        foreach ($absent as $column) {
-            $safeColumn = str_replace('`', '``', $column);
-            $db->exec("ALTER TABLE `users` ADD COLUMN `{$safeColumn}` " . $required[$column]);
-            $result['added'][] = $column;
-            authErrorNotice('ensureUsersSchema', 'Added missing users column: ' . $column);
-        }
+        $result['ok'] = false;
+        $result['error'] = 'Missing users schema columns: ' . implode(', ', $absent) . '. Apply database/initial_schema.sql.';
     } catch (Throwable $e) {
         $result['ok'] = false;
         $result['error'] = $e->getMessage();

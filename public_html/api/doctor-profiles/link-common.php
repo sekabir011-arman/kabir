@@ -3,11 +3,7 @@ require_once __DIR__ . '/common.php';
 
 function doctorProfileLinkAdmin(): array
 {
-    $admin = requireAuth();
-    if (!in_array((string) ($admin['role'] ?? ''), ['admin', 'super_admin'], true)) {
-        errorResponse('Only Administrator and Super Admin can manage doctor profile links.', 403);
-    }
-    return $admin;
+    return requireSuperAdmin();
 }
 
 function doctorProfileLinkRequestForUser(PDO $db, int $userId): ?array

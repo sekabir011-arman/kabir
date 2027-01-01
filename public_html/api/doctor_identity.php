@@ -149,8 +149,7 @@ function requireDoctorAction(PDO $db, array $actor, mixed $requestedDoctor): arr
     $actorUserId = (int) ($actor['id'] ?? 0);
     $actorSessionType = (string) ($actor['session_type'] ?? '');
     $actorRole = (string) ($actor['role'] ?? '');
-    $actorIsSystemAdmin = $actorSessionType === 'admin_content'
-        || in_array($actorRole, ['admin', 'super_admin'], true);
+    $actorIsSystemAdmin = isCanonicalSuperAdmin($actor);
     if ($actorIsSystemAdmin) {
         return $profile;
     }

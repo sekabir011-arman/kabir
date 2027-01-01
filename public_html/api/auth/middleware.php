@@ -204,9 +204,12 @@ function isCanonicalSuperAdmin(array $user): bool {
             'SELECT COUNT(DISTINCT ar.account_id)
              FROM admin_account_roles ar
              JOIN admin_roles r ON r.id = ar.role_id
+             JOIN admin_accounts a ON a.id = ar.account_id
              WHERE ar.account_type = \'admin_account\'
                AND r.slug = \'super_admin\'
-               AND r.is_active = 1'
+               AND r.is_active = 1
+               AND a.is_active = 1
+               AND a.approval_status = \'approved\''
         );
         $roleCount->execute();
         if ((int) $roleCount->fetchColumn() !== 1) {
@@ -312,7 +315,7 @@ function requireRole(array $allowedRoles): array {
  * Require admin role (users table admin).
  */
 function requireAdmin(): array {
-    return requireRole(['admin', 'super_admin', 'system_admin', 'administrator']);
+    return requireSuperAdmin();
 }
 
 /**

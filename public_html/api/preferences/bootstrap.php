@@ -54,11 +54,9 @@ function forbiddenPreferenceKeys(): array
 }
 
 /**
- * Create the user_preferences table when it is missing.
+ * Verify the user_preferences table is present.
  *
- * Mirrors the ensureUsersSchema() self-healing convention so the endpoints work
- * on a freshly restored database without a manual phpMyAdmin import.
- * Uses CREATE TABLE IF NOT EXISTS, so it is safe on every request.
+ * Schema creation is performed only by database/initial_schema.sql.
  *
  * @return array{ok:bool,created:bool,error:?string}
  */
@@ -84,23 +82,8 @@ function ensurePreferencesSchema(PDO $db): array
             return $result;
         }
 
-        $db->exec(
-            'CREATE TABLE IF NOT EXISTS `user_preferences` (
-                `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-                `owner_key` VARCHAR(191) NOT NULL,
-                `pref_key` VARCHAR(191) NOT NULL,
-                `pref_value` LONGTEXT NOT NULL,
-                `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-                PRIMARY KEY (`id`),
-                UNIQUE KEY `uk_owner_pref_key` (`owner_key`, `pref_key`),
-                INDEX `idx_owner_key` (`owner_key`),
-                INDEX `idx_updated_at` (`updated_at`)
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
-        );
-
-        $result['created'] = true;
-        authErrorNotice('ensurePreferencesSchema', 'Created missing user_preferences table');
+        $result['ok'] = false;
+        $result['error'] = 'user_preferences is missing. Apply database/initial_schema.sql.';
     } catch (Throwable $e) {
         $result['ok'] = false;
         $result['error'] = $e->getMessage();

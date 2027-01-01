@@ -20,8 +20,8 @@ if ($accountEmail !== '' && !filter_var($accountEmail, FILTER_VALIDATE_EMAIL)) {
     errorResponse('A valid private account email is required.', 422);
 }
 if (array_key_exists('account_email', $input)
-    && !in_array((string) ($admin['role'] ?? ''), ['admin', 'super_admin'], true)) {
-    errorResponse('Only authorized administrators may change the private account email.', 403);
+    && !isCanonicalSuperAdmin($admin)) {
+    errorResponse('Only the canonical Super Admin may change the private account email.', 403);
 }
 try {
     $db = Database::getInstance();

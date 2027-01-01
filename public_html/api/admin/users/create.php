@@ -8,6 +8,7 @@ $input=getJsonInput();
 $username=trim((string)($input['username']??''));
 $displayName=trim((string)($input['display_name']??$input['username']??''));
 $password=(string)($input['password']??'');
+errorResponse('Ordinary administrator account creation is disabled. The canonical Super Admin is the sole administrator.', 409);
 if(!preg_match('/^[a-zA-Z0-9._-]{3,100}$/',$username))errorResponse('Use 3-100 letters, numbers, dots, underscores or hyphen for username.',422);
 $passwordError=validatePasswordStrength($password);
 if($passwordError)errorResponse($passwordError,422);

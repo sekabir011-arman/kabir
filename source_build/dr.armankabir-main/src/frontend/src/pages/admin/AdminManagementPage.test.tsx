@@ -17,10 +17,10 @@ beforeEach(()=>{
 afterEach(cleanup);
 
 describe("AdminManagementPage",()=>{
- it("shows administrator accounts and creation controls",async()=>{
+ it("shows administrator accounts without ordinary administrator creation controls",async()=>{
   render(<AdminManagementPage />);
   expect(await screen.findByText("Content Admin")).toBeTruthy();
-  expect(screen.getByRole("button",{name:"Create Administrator"})).toBeTruthy();
+  expect(screen.queryByRole("button",{name:"Create Administrator"})).toBeNull();
   expect(screen.getByRole("button",{name:"Revoke Sessions"})).toBeTruthy();
  });
 });

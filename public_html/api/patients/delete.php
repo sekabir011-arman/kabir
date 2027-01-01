@@ -14,7 +14,7 @@ require_once __DIR__ . '/../auth/middleware.php';
 handleCors();
 requireMethod('POST');
 
-$user = requireAdmin();
+$user = requireSuperAdmin();
 $input = getJsonInput();
 
 $id = (int)($input['id'] ?? 0);

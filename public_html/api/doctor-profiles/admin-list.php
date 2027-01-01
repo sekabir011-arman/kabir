@@ -6,7 +6,7 @@ $admin = doctorProfileAdmin();
 doctorProfileRequire($admin, 'view_doctor_profiles');
 try {
     $db = Database::getInstance();
-    $canManageLinks = in_array((string) ($admin['role'] ?? ''), ['admin', 'super_admin'], true);
+    $canManageLinks = isCanonicalSuperAdmin($admin);
     $linkColumns = $canManageLinks
         ? ', u.email AS linked_email, u.full_name AS linked_account_name,
            u.is_active AS linked_account_active, u.email_verified_at AS linked_email_verified_at'

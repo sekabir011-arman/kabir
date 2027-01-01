@@ -4,7 +4,7 @@ require_once __DIR__ . '/../helpers.php';
 require_once __DIR__ . '/../auth/middleware.php';
 
 function doctorProfileAdmin(): array {
-    return requirePermission('view_doctor_profiles');
+    return requireSuperAdmin();
 }
 
 function doctorProfileRequire(array $admin, string $permission): void {
