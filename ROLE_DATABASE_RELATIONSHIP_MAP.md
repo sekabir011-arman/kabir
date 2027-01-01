@@ -103,3 +103,5 @@ Patient login is a separate record (`patient_login.patient_id → patients.id`) 
 ## Frontend-to-schema divergence
 
 The consultant and intern dashboards read keys from `user_preferences` through a synchronous compatibility cache. Those keys include legacy clinical objects; they are not rows in `patients`, `prescriptions`, or `clinical_notes`. Therefore the dashboard rendering path is not evidence that the normalized clinical records are loaded or synchronized. The source path is [storageAdapter.ts](source_build/dr.armankabir-main/src/frontend/src/lib/storageAdapter.ts#L1) and its server endpoints are `preferences/*`; the normalized schema remains as documented above.
+
+
