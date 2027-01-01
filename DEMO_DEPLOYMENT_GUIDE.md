@@ -8,7 +8,7 @@ The configured local demo environment uses a dedicated Docker MariaDB container 
 
 ## 2. Import the schema
 
-Import `database/initial_schema.sql`, then run all required module migrations in deployment order. Use the existing reconciliation and rollback SQL only when explicitly needed.
+Import `database/initial_schema.sql` once. It is the canonical and only required SQL schema source.
 
 ## 3. Configure PHP
 

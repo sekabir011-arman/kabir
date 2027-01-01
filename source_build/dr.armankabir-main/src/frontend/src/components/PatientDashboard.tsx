@@ -309,6 +309,9 @@ function RedFlagMonitor({
     unit?: string;
     date?: string;
   }>;
+  investigationsLoading?: boolean;
+  investigationsError?: string | null;
+  onRetryInvestigations?: () => void;
   prescriptions: Prescription[];
   diagnoses: string[];
 }) {
@@ -2059,6 +2062,9 @@ export default function PatientDashboardInner({
   referrals = [],
   vitalsHistory,
   allInvestigations,
+  investigationsLoading = false,
+  investigationsError = null,
+  onRetryInvestigations,
   invByName,
   prescriptions,
   loadingVisits,
@@ -2079,8 +2085,10 @@ export default function PatientDashboardInner({
   age,
 }: PatientDashboardInnerProps) {
   // ── Derive granular permissions from viewerRole ───────────────────────────────
-  // Falls back to full doctor perms when no viewerRole is supplied (backward compat)
-  const permissions = getPermissionsForRole(viewerRole ?? "doctor");
+  // Missing or unknown roles are denied by default.
+  const permissions = getPermissionsForRole(
+    viewerRole ?? (currentRole === "patient" ? "patient" : undefined),
+  );
   const centralHistoryQuery = usePatientMedicalHistory(patientId);
   const createHistoryMutation = useCreatePatientMedicalHistory();
   const reviewHistoryMutation = useReviewPatientMedicalHistory();
@@ -2102,6 +2110,9 @@ export default function PatientDashboardInner({
   const [complaints, setComplaints] = useState<ComplaintEntry[]>(() =>
     loadComplaints(String(patientId)),
   );
+  useEffect(() => {
+    setComplaints(loadComplaints(String(patientId)));
+  }, [patientId]);
   const [newComplaintText, setNewComplaintText] = useState("");
 
   // ── Referral modal state ──────────────────────────────────────────────────────
@@ -2149,7 +2160,7 @@ export default function PatientDashboardInner({
   const [submissions, setSubmissions] = useState<PatientSubmission[]>([]);
   useEffect(() => {
     const result = submissionQuery.data;
-    setSubmissions((result?.items ?? []).map((item) => ({
+    const mapped = (result?.items ?? []).map((item) => ({
           id: String(item.id),
           patientId: String(item.patient_id),
           type: item.submission_type === "vitals" ? "vitals"
@@ -2158,7 +2169,26 @@ export default function PatientDashboardInner({
           data: item.submission_data ?? {},
           timestamp: item.created_at,
           status: item.status,
-        })) as PatientSubmission[]);
+        })) as PatientSubmission[];
+    setSubmissions(mapped);
+    const complaintEntries = mapped
+      .filter((item) => item.type === "complaint")
+      .map((item) => ({
+        id: item.id,
+        patientId: item.patientId,
+        text: String(item.data.complaint ?? item.data.text ?? ""),
+        timestamp: item.timestamp,
+        status: item.status === "approved" ? "seen" as const : "pending" as const,
+      }));
+    if (complaintEntries.length > 0) {
+      setComplaints((current) => {
+        const serverIds = new Set(complaintEntries.map((entry) => entry.id));
+        return [
+          ...complaintEntries,
+          ...current.filter((entry) => !serverIds.has(entry.id)),
+        ];
+      });
+    }
   }, [submissionQuery.data]);
   const patientSubmissions = useMemo(
     () => submissions.filter((s) => s.patientId === String(patientId)),
@@ -3445,7 +3475,26 @@ export default function PatientDashboardInner({
                     />
                   </div>
                 </div>
-                {filteredInvRows.length === 0 ? (
+                {investigationsLoading ? (
+                  <div className="py-8 text-center text-sm text-gray-500" data-ocid="patient_dashboard.investigations.loading_state">
+                    Loading investigation reports...
+                  </div>
+                ) : investigationsError ? (
+                  <div className="rounded-lg border border-red-200 bg-red-50 py-6 text-center" data-ocid="patient_dashboard.investigations.error_state">
+                    <AlertCircle className="mx-auto mb-2 h-7 w-7 text-red-500" />
+                    <p className="text-sm text-red-700">Unable to load investigation reports.</p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="mt-3"
+                      onClick={onRetryInvestigations}
+                      data-ocid="patient_dashboard.investigations.retry_button"
+                    >
+                      Retry
+                    </Button>
+                  </div>
+                ) : filteredInvRows.length === 0 ? (
                   <div
                     className="text-center py-8"
                     data-ocid="patient_dashboard.investigations.empty_state"
@@ -4363,11 +4412,22 @@ export default function PatientDashboardInner({
                         timestamp: new Date().toISOString(),
                         status: "pending",
                       };
-                      const updated = [entry, ...complaints];
-                      setComplaints(updated);
-                      saveComplaints(String(patientId), updated);
-                      setNewComplaintText("");
-                      toast.success("Complaint submitted");
+                      submitSubmissionMutation.mutate({
+                        patient_id: patientId,
+                        submission_type: "complaint",
+                        submission_data: { complaint: entry.text },
+                        title: "Patient complaint",
+                      }, {
+                        onSuccess: () => {
+                          const updated = [entry, ...complaints];
+                          setComplaints(updated);
+                          saveComplaints(String(patientId), updated);
+                          setNewComplaintText("");
+                          submissionQuery.refetch();
+                          toast.success("Complaint submitted");
+                        },
+                        onError: () => toast.error("Complaint could not be saved."),
+                      });
                     }}
                     className="bg-pink-600 hover:bg-pink-700 w-full"
                     data-ocid="patient_dashboard.complaints.submit_button"

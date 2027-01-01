@@ -78,15 +78,28 @@ try {
     }
 
     $investigations = [];
-    if ($tableExists('investigations')) {
+    $canViewInvestigations = hasPermission($user, 'view_results')
+        || hasPermission($user, 'view_investigation_results')
+        || ($user['session_type'] ?? '') === 'patient';
+    if ($tableExists('investigations') && $canViewInvestigations) {
+        $patientWhere = '';
+        $patientParams = [':patient_id' => $patientId];
+        if (($user['session_type'] ?? '') === 'patient'
+            && $tableExists('investigation_results')) {
+            $patientWhere = " AND EXISTS (
+                SELECT 1 FROM investigation_results ir
+                WHERE ir.investigation_id=i.id
+                  AND ir.released_at IS NOT NULL
+            )";
+        }
         $stmt = $db->prepare("
-            SELECT id, test_name, status, ordered_at, payment_status
-            FROM investigations
-            WHERE patient_id=:patient_id
-            ORDER BY ordered_at DESC, id DESC
+            SELECT i.id, i.test_name, i.status, i.ordered_at, i.payment_status
+            FROM investigations i
+            WHERE i.patient_id=:patient_id {$patientWhere}
+            ORDER BY i.ordered_at DESC, i.id DESC
             LIMIT 10
         ");
-        $stmt->execute([':patient_id' => $patientId]);
+        $stmt->execute($patientParams);
         $investigations = $stmt->fetchAll();
         if (($user['session_type'] ?? '') === 'patient') {
             foreach ($investigations as &$investigation) {
@@ -116,7 +129,11 @@ try {
     }
 
     $referrals = [];
-    if ($tableExists('patient_referrals')) {
+    if ($tableExists('patient_referrals')
+        && (hasPermission($user, 'view_patients')
+            || hasPermission($user, 'view_assigned_patients')
+            || hasPermission($user, 'view_all_patients')
+            || ($user['session_type'] ?? '') === 'patient')) {
         $stmt = $db->prepare("
             SELECT id, referral_type, referral_destination_department,
                    receiving_facility, priority, referral_date, status, patient_visible

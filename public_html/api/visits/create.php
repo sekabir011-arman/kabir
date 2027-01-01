@@ -10,6 +10,7 @@ require_once __DIR__ . '/../database.php';
 require_once __DIR__ . '/../helpers.php';
 require_once __DIR__ . '/../auth/middleware.php';
 require_once __DIR__ . '/../doctor_identity.php';
+require_once __DIR__ . '/../clinical_history_helper.php';
 
 handleCors();
 requireMethod('POST');
@@ -33,6 +34,27 @@ if (!in_array($visitType, $allowedVisitTypes)) {
 
 try {
     $db = Database::getInstance();
+    $idempotencyKey = trim((string) ($input['idempotencyKey'] ?? $input['idempotency_key'] ?? ''));
+    if ($idempotencyKey !== '') {
+        $duplicateVisit = $db->prepare('
+            SELECT v.* FROM visits v
+            WHERE v.patient_id=:patient_id AND v.idempotency_key=:key
+            LIMIT 1
+        ');
+        $duplicateVisit->execute([
+            ':patient_id' => $patientId,
+            ':key' => $idempotencyKey,
+        ]);
+        $existingVisit = $duplicateVisit->fetch();
+        if ($existingVisit) {
+            successResponse([
+                'id' => (int) $existingVisit['id'],
+                'patient_id' => (int) $existingVisit['patient_id'],
+                'duplicate' => true,
+            ], 'Existing emergency visit returned');
+            exit;
+        }
+    }
 
     $responsibleProfile = null;
     $responsibleProfileId = (int) (
@@ -47,8 +69,8 @@ try {
     }
     
     $stmt = $db->prepare('
-        INSERT INTO visits (patient_id, visit_type, visit_date, chief_complaint, vital_signs, history_of_present_illness, physical_examination, diagnosis, notes, clinical_context, created_by)
-        VALUES (:patient_id, :visit_type, :visit_date, :chief_complaint, :vital_signs, :hpI, :pe, :diagnosis, :notes, :clinical_context, :created_by)
+        INSERT INTO visits (patient_id, visit_type, visit_date, chief_complaint, vital_signs, history_of_present_illness, physical_examination, diagnosis, notes, clinical_context, idempotency_key, created_by)
+        VALUES (:patient_id, :visit_type, :visit_date, :chief_complaint, :vital_signs, :hpI, :pe, :diagnosis, :notes, :clinical_context, :idempotency_key, :created_by)
     ');
     
     $vitalSigns = isset($input['vitalSigns']) ? json_encode($input['vitalSigns']) : null;
@@ -56,10 +78,23 @@ try {
         ? json_encode($input['clinicalContext'], JSON_UNESCAPED_UNICODE)
         : null;
     
+    $rawVisitDate = $input['visitDate'] ?? date('Y-m-d');
+    if (is_numeric($rawVisitDate)) {
+        $timestamp = (float) $rawVisitDate;
+        if ($timestamp >= 100000000000000000) {
+            $timestamp /= 1000000000;
+        } elseif ($timestamp >= 100000000000) {
+            $timestamp /= 1000;
+        }
+        $rawVisitDate = date('Y-m-d', (int) round($timestamp));
+    } elseif (!preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $rawVisitDate)) {
+        $rawVisitDate = date('Y-m-d');
+    }
+
     $stmt->execute([
         ':patient_id' => $patientId,
         ':visit_type' => $visitType,
-        ':visit_date' => $input['visitDate'] ?? date('Y-m-d'),
+        ':visit_date' => $rawVisitDate,
         ':chief_complaint' => $input['chiefComplaint'] ?? null,
         ':vital_signs' => $vitalSigns,
         ':hpI' => $input['historyOfPresentIllness'] ?? null,
@@ -67,6 +102,7 @@ try {
         ':diagnosis' => $input['diagnosis'] ?? null,
         ':notes' => $input['notes'] ?? null,
         ':clinical_context' => $clinicalContext,
+        ':idempotency_key' => $idempotencyKey ?: null,
         ':created_by' => $user['id'],
     ]);
     
@@ -90,6 +126,10 @@ try {
     if ($visit && isset($visit['vital_signs'])) {
         $visit['vital_signs'] = json_decode($visit['vital_signs'], true);
     }
+    if ($visit && isset($visit['clinical_context'])) {
+        $visit['clinical_context'] = json_decode((string) $visit['clinical_context'], true);
+    }
+    syncClinicalHistoryContext($db, $patientId, $visitId, $input['clinicalContext'] ?? null, (int) $user['id']);
     
     logAudit($user['id'], $visit['patient_id'], 'create', 'visit', $visitId);
     

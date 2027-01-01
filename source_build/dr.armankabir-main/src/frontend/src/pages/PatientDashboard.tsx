@@ -49,6 +49,7 @@ import {
   useUpdatePatient,
   useGetVitalsByPatient,
   usePatientOverview,
+  usePatientDashboardSummary,
 } from "../hooks/useQueries";
 import { getPermissionsForRole } from "../hooks/useRolePermissions";
 import { useRolePermissions } from "../hooks/useRolePermissions";
@@ -92,7 +93,9 @@ export default function PatientDashboard({
     id: new URLSearchParams(window.location.search).get("id") ?? undefined,
   };
   const patientId =
-    propPatientId ??
+    currentRole === "patient"
+      ? (patientAccount?.patient_id ?? null)
+      : (propPatientId ??
     (search.id
       ? (() => {
           try {
@@ -105,7 +108,7 @@ export default function PatientDashboard({
             return null;
           }
         })()
-      : null);
+      : null));
 
   const rolePermissions = useRolePermissions();
 
@@ -164,21 +167,31 @@ export default function PatientDashboard({
     useGetPrescriptionsByPatient(patientId ?? null);
   const { data: centralVitals = [] } = useGetVitalsByPatient(patientId);
   const { data: patientOverview } = usePatientOverview(patientId);
+  const dashboardSummary = usePatientDashboardSummary(patientId);
   const [centralInvestigations, setCentralInvestigations] = useState<Array<{
     date: string;
     name: string;
     result: string;
     unit?: string;
   }>>([]);
+  const [centralInvestigationsLoading, setCentralInvestigationsLoading] = useState(false);
+  const [centralInvestigationsError, setCentralInvestigationsError] = useState<string | null>(null);
+  const [investigationRetryToken, setInvestigationRetryToken] = useState(0);
   const [currentAdmission, setCurrentAdmission] = useState<Record<string, any> | null>(null);
 
   useEffect(() => {
     if (!patientId) {
       setCentralInvestigations([]);
+      setCentralInvestigationsLoading(false);
+      setCentralInvestigationsError(null);
       return;
     }
+    let cancelled = false;
+    setCentralInvestigationsLoading(true);
+    setCentralInvestigationsError(null);
     investigationService.getByPatient(patientId)
       .then((investigations) => {
+        if (cancelled) return;
         setCentralInvestigations(
           investigations.flatMap((investigation: any) =>
             (Array.isArray(investigation.results) ? investigation.results : [])
@@ -191,9 +204,16 @@ export default function PatientDashboard({
               })),
           ),
         );
+        setCentralInvestigationsLoading(false);
       })
-      .catch(() => setCentralInvestigations([]));
-  }, [patientId]);
+      .catch((error) => {
+        if (cancelled) return;
+        setCentralInvestigations([]);
+        setCentralInvestigationsLoading(false);
+        setCentralInvestigationsError(error instanceof Error ? error.message : "Unable to load investigations.");
+      });
+    return () => { cancelled = true; };
+  }, [patientId, investigationRetryToken]);
 
   useEffect(() => {
     setCurrentAdmission(patientOverview?.current_admission ?? null);
@@ -615,6 +635,16 @@ export default function PatientDashboard({
               {initials}
             </div>
           )}
+          {dashboardSummary.isError && (
+            <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" data-ocid="patient_dashboard.summary.error_state">
+              <div className="flex items-center justify-between gap-3">
+                <span>Unable to refresh the patient dashboard summary.</span>
+                <Button type="button" size="sm" variant="outline" onClick={() => dashboardSummary.refetch()} data-ocid="patient_dashboard.summary.retry_button">
+                  Retry
+                </Button>
+              </div>
+            </div>
+          )}
           <div>
             <p className="font-bold text-gray-900 text-base">
               {patient.fullName}
@@ -801,6 +831,9 @@ export default function PatientDashboard({
             referrals={patientOverview?.referrals ?? []}
             vitalsHistory={vitalsHistory}
             allInvestigations={allInvestigations}
+            investigationsLoading={centralInvestigationsLoading}
+            investigationsError={centralInvestigationsError}
+            onRetryInvestigations={() => setInvestigationRetryToken((value) => value + 1)}
             invByName={invByName}
             prescriptions={prescriptionsWithMeta as typeof prescriptions}
             loadingVisits={loadingVisits}

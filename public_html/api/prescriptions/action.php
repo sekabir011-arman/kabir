@@ -193,12 +193,14 @@ try {
                 patient_id, visit_id, appointment_id, admission_id, prescription_date,
                 diagnosis, notes, advice, follow_up_date, clinical_notes,
                 source_type, status, created_by, prescribed_by, signed_by, signed_at,
-                valid_until, amended_from_id
+                valid_until, amended_from_id, emergency_date_time, clinical_snapshot,
+                allergy_warning, allergy_override
             )
             SELECT patient_id, visit_id, appointment_id, admission_id, prescription_date,
                    diagnosis, notes, advice, follow_up_date, clinical_notes,
                    source_type, \'issued\', :created_by, :prescribed_by, :signed_by, NOW(),
-                   valid_until, :amended_from_id
+                   valid_until, :amended_from_id, emergency_date_time, clinical_snapshot,
+                   allergy_warning, allergy_override
             FROM prescriptions WHERE id=:old_id
         ')->execute([
             ':created_by' => $actorId,
@@ -256,13 +258,17 @@ try {
                     drug_form, route, is_prn, prn_condition, sort_order,
                     generic_name, strength, dose_unit, quantity, refill_count,
                     timing_instructions, drug_name, is_controlled, dispensed_as,
-                    substituted_brand, prescription_type
+                    substituted_brand, prescription_type,
+                    iv_im_dose_format, loading_dose, maintenance_dose,
+                    infusion_rate, infusion_unit, brand_name, controlled_justification
                 ) VALUES (
                     :prescription_id, :name, :dose, :frequency, :duration, :instructions,
                     :drug_form, :route, :is_prn, :prn_condition, :sort_order,
                     :generic_name, :strength, :dose_unit, :quantity, :refill_count,
                     :timing_instructions, :drug_name, :is_controlled, :dispensed_as,
-                    :substituted_brand, :prescription_type
+                    :substituted_brand, :prescription_type,
+                    :iv_im_dose_format, :loading_dose, :maintenance_dose,
+                    :infusion_rate, :infusion_unit, :brand_name, :controlled_justification
                 )
             ');
             foreach ($input['medications'] as $index=>$med) {
@@ -271,6 +277,14 @@ try {
                 $frequency = trim((string)($med['frequency'] ?? ''));
                 if ($name === '' || $dose === '' || $frequency === '') {
                     throw new InvalidArgumentException('Medication name, dose and frequency are required.');
+                }
+                $isControlled = (int) filter_var(
+                    $med['isControlled'] ?? $med['is_controlled'] ?? false,
+                    FILTER_VALIDATE_BOOLEAN
+                );
+                $controlledJustification = trim((string) ($med['controlledJustification'] ?? $med['controlled_justification'] ?? ''));
+                if ($isControlled && $controlledJustification === '') {
+                    throw new InvalidArgumentException('Clinical justification is required for a controlled drug.');
                 }
                 $replacementStmt->execute([
                     ':prescription_id'=>$newId,
@@ -291,10 +305,17 @@ try {
                     ':refill_count'=>isset($med['refillCount']) ? (int)$med['refillCount'] : null,
                     ':timing_instructions'=>$med['timingInstructions'] ?? $med['timing_instructions'] ?? null,
                     ':drug_name'=>$med['drugName'] ?? null,
-                    ':is_controlled'=>(int)filter_var($med['isControlled'] ?? false,FILTER_VALIDATE_BOOLEAN),
+                    ':is_controlled'=>$isControlled,
                     ':dispensed_as'=>$med['dispensedAs'] ?? null,
                     ':substituted_brand'=>$med['substitutedBrand'] ?? null,
                     ':prescription_type'=>$med['prescriptionType'] ?? $rx['source_type'] ?? 'opd',
+                    ':iv_im_dose_format'=>$med['ivImDoseFormat'] ?? $med['iv_im_dose_format'] ?? null,
+                    ':loading_dose'=>$med['loadingDose'] ?? $med['loading_dose'] ?? null,
+                    ':maintenance_dose'=>$med['maintenanceDose'] ?? $med['maintenance_dose'] ?? null,
+                    ':infusion_rate'=>$med['infusionRate'] ?? $med['infusion_rate'] ?? null,
+                    ':infusion_unit'=>$med['infusionUnit'] ?? $med['infusion_unit'] ?? null,
+                    ':brand_name'=>$med['brandName'] ?? $med['brand_name'] ?? null,
+                    ':controlled_justification'=>$controlledJustification ?: null,
                 ]);
             }
         }

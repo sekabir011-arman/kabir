@@ -9,6 +9,7 @@
 require_once __DIR__ . '/../database.php';
 require_once __DIR__ . '/../helpers.php';
 require_once __DIR__ . '/../auth/middleware.php';
+require_once __DIR__ . '/../clinical_history_helper.php';
 
 handleCors();
 requireMethod('POST');
@@ -70,6 +71,10 @@ try {
     if ($updated && isset($updated['vital_signs'])) {
         $updated['vital_signs'] = json_decode($updated['vital_signs'], true);
     }
+    if ($updated && isset($updated['clinical_context'])) {
+        $updated['clinical_context'] = json_decode((string) $updated['clinical_context'], true);
+    }
+    syncClinicalHistoryContext($db, (int) $existing['patient_id'], $id, $input['clinicalContext'] ?? null, (int) $user['id']);
     
     logAudit($user['id'], $existing['patient_id'], 'update', 'visit', $id, $existing, $updated);
     successResponse($updated, 'Visit updated successfully');

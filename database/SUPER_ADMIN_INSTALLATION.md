@@ -12,16 +12,11 @@ tables and login system.
    tables, audit table, and installation-lock table are present.
    - For a **new, empty database**, import `database/initial_schema.sql` into
      that database using phpMyAdmin.
-   - For an **existing database**, create and verify a backup, then apply
-     `public_html/api/auth/006_super_admin_canonical.sql` after the central
-     administrator tables exist. It adds the bootstrap lock if absent,
-     registers the public-content permissions, and removes only homepage,
-     Hero, and announcement permission grants from non-Super-Admin roles. It
-     does not create accounts or change account-role assignments.
-   - The migration sets the bootstrap lock only when exactly one active,
-     approved Super Admin assignment exists. If there are zero or multiple
-     eligible accounts, it leaves the lock unchanged for manual review.
-     Never import the fresh-install schema over production data.
+   - For an **existing database**, create and verify a backup and inspect the
+     live schema before applying any additive SQL. The repository has no
+     standalone migration SQL: `database/initial_schema.sql` is the only
+     canonical SQL source.
+   - Never import the fresh-install schema over production data.
 3. In cPanel, use **Security → Directory Privacy** to password-protect
    `public_html/setup/super-admin`. The installer refuses requests unless
    cPanel's directory protection is active. Use HTTPS.

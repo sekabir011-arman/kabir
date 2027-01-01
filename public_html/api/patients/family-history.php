@@ -25,7 +25,13 @@ try {
         $conditions = $input['conditions'];
         if (!is_array($conditions)) errorResponse('Conditions must be a list.', 422);
         $db->beginTransaction();
-        $db->prepare("DELETE FROM family_history_risk WHERE patient_id=:patient_id")->execute([':patient_id' => $patientId]);
+        $existingStmt = $db->prepare("SELECT id, relationship, condition_name FROM family_history_risk WHERE patient_id=:patient_id");
+        $existingStmt->execute([':patient_id' => $patientId]);
+        $existing = [];
+        foreach ($existingStmt->fetchAll() as $row) {
+            $key = strtolower(trim((string)$row['relationship'])) . '|' . strtolower(trim((string)$row['condition_name']));
+            $existing[$key] = (int)$row['id'];
+        }
         $insert = $db->prepare("
             INSERT INTO family_history_risk
                 (patient_id, relationship, condition_name, source_of_information, review_status, recorded_by_user_id)
@@ -35,12 +41,18 @@ try {
             $name = trim((string) ($condition['condition_name'] ?? $condition['conditionName'] ?? ''));
             $relationship = trim((string) ($condition['relationship'] ?? 'family'));
             if ($name === '') continue;
-            $insert->execute([
-                ':patient_id' => $patientId,
-                ':relationship' => $relationship,
-                ':condition_name' => $name,
-                ':recorded_by' => (int) $user['id'],
-            ]);
+            $key = strtolower($relationship) . '|' . strtolower($name);
+            if (isset($existing[$key])) {
+                $db->prepare("UPDATE family_history_risk SET review_status='verified', recorded_by_user_id=:recorded_by, updated_at=NOW() WHERE id=:id")
+                    ->execute([':recorded_by'=>(int)$user['id'], ':id'=>$existing[$key]]);
+            } else {
+                $insert->execute([
+                    ':patient_id' => $patientId,
+                    ':relationship' => $relationship,
+                    ':condition_name' => $name,
+                    ':recorded_by' => (int) $user['id'],
+                ]);
+            }
         }
         logAudit((int) $user['id'], $patientId, 'family_history_updated', 'family_history', $patientId);
         $db->commit();

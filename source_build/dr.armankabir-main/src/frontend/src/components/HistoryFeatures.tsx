@@ -42,6 +42,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { getDoctorEmail } from "../hooks/useQueries";
 import { getVisitFormData } from "../hooks/useQueries";
+import { get, post } from "../lib/apiClient";
 import type {
   ComplaintTrendEntry,
   Patient,
@@ -52,10 +53,6 @@ import {
   computeComplaintTrends,
   isVaccineOverdue,
 } from "../utils/clinicalUtils";
-import {
-  loadVaccinationRecords,
-  saveVaccinationRecords,
-} from "./patientDashboardTypes";
 import type { ProblemItem } from "./patientDashboardTypes";
 
 // ── Bangladesh standard immunization schedule ──────────────────────────────────
@@ -793,18 +790,14 @@ interface VaccinationTableProps {
 }
 
 export function VaccinationTable({ patient, isDoctor }: VaccinationTableProps) {
-  const doctorEmail = getDoctorEmail() ?? "default";
-  const patientIdStr = patient.id.toString();
-
   const dobMs = patient.dateOfBirth
     ? Number(patient.dateOfBirth) / 1_000_000
     : null;
 
   const [records, setRecords] = useState<VaccinationRecord[]>(() => {
-    const saved = loadVaccinationRecords(doctorEmail, patientIdStr);
-    if (saved.length > 0) return saved;
     return buildDefaultVaccines(dobMs);
   });
+  const [vaccinationsLoaded, setVaccinationsLoaded] = useState(false);
 
   const [editId, setEditId] = useState<string | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
@@ -814,18 +807,76 @@ export function VaccinationTable({ patient, isDoctor }: VaccinationTableProps) {
   });
 
   useEffect(() => {
-    saveVaccinationRecords(doctorEmail, patientIdStr, records);
-  }, [records, doctorEmail, patientIdStr]);
+    let cancelled = false;
+    get<{ items: Array<Record<string, any>> }>("/patients/history.php", {
+      patient_id: String(patient.id),
+      category: "immunization_history",
+    }).then((result) => {
+      if (cancelled) return;
+      const remote = (result.items ?? []).filter((item) => item.status !== "inactive");
+      if (remote.length > 0) {
+        setRecords(remote.map((item) => {
+          let details: Partial<VaccinationRecord> = {};
+          try {
+            if (item.description?.startsWith("{")) details = JSON.parse(item.description);
+          } catch {}
+          return {
+            id: String(item.id),
+            vaccineName: String(details.vaccineName ?? item.title),
+            dateGiven: details.dateGiven,
+            dueDate: details.dueDate,
+            givenBy: details.givenBy,
+            batchNo: details.batchNo,
+            isCustom: Boolean(details.isCustom),
+          };
+        }));
+      }
+      setVaccinationsLoaded(true);
+    }).catch(() => setVaccinationsLoaded(true));
+    return () => { cancelled = true; };
+  }, [patient.id]);
+
+  useEffect(() => {
+    if (!vaccinationsLoaded || !isDoctor) return;
+    const timeout = window.setTimeout(() => {
+      records.forEach((record) => {
+        post("/patients/history.php", {
+          action: "create",
+          patient_id: patient.id,
+          category: "immunization_history",
+          title: record.vaccineName,
+          description: JSON.stringify(record),
+          source: "clinician",
+          verification_status: "verified",
+          status: "active",
+          source_key: `patient:${patient.id}:immunization:${record.id}`,
+        }).catch(() => {});
+      });
+    }, 300);
+    return () => window.clearTimeout(timeout);
+  }, [records, vaccinationsLoaded, isDoctor, patient.id]);
 
   function updateRecord(id: string, patch: Partial<VaccinationRecord>) {
     setRecords((prev) =>
       prev.map((r) => (r.id === id ? { ...r, ...patch } : r)),
     );
+    if (/^\d+$/.test(id)) {
+      const next = records.find((r) => r.id === id);
+      if (next) post("/patients/history.php", {
+        action: "update",
+        id: Number(id),
+        title: patch.vaccineName ?? next.vaccineName,
+        description: JSON.stringify({ ...next, ...patch }),
+      }).catch(() => {});
+    }
     setEditId(null);
     toast.success("Vaccination record updated");
   }
 
   function deleteRecord(id: string) {
+    if (/^\d+$/.test(id)) {
+      post("/patients/history.php", { action: "delete", id: Number(id) }).catch(() => {});
+    }
     setRecords((prev) => prev.filter((r) => r.id !== id));
     toast.success("Record deleted");
   }

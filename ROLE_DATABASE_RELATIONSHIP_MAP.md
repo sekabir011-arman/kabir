@@ -2,7 +2,7 @@
 
 ## Evidence boundary
 
-This map follows the checked-in [initial_schema.sql](database/initial_schema.sql) and the relevant PHP queries. It does **not** describe an uninspected live database. No production database was queried or changed. SQL migrations found in scope include [006_super_admin_canonical.sql](public_html/api/auth/006_super_admin_canonical.sql); it seeds/protects the canonical Super Admin, not the clinical user roles.
+This map follows the checked-in [initial_schema.sql](database/initial_schema.sql) and the relevant PHP queries. It does **not** describe an uninspected live database. No production database was queried or changed. `database/initial_schema.sql` is the canonical and only SQL schema source.
 
 ## Identity and authorization
 

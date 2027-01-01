@@ -18,6 +18,15 @@ import {
 import type { ClinicalNote, ClinicalOrder, Encounter, Patient, Prescription, UserProfile, Visit, VitalSigns } from '../types';
 import { get, post } from '../lib/apiClient';
 import { patientSubmissionService } from '../services/patientSubmissions';
+import { patientDashboardService } from '../services/patientDashboardService';
+
+export function usePatientDashboardSummary(patientId: number | null) {
+  return useQuery({
+    queryKey: ['patient-dashboard-summary', patientId],
+    queryFn: () => patientDashboardService.getSummary(patientId!),
+    enabled: patientId !== null,
+  });
+}
 
 export function usePatientSubmissions(patientId: number | null) {
   return useQuery({
@@ -123,7 +132,7 @@ export function useCreatePatient() {
 
 export function useUpdatePatient() {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: (data: Parameters<typeof patientService.update>[0]) => patientService.update(data), onSuccess: (_, data) => { qc.invalidateQueries({ queryKey: ['patients'] }); qc.invalidateQueries({ queryKey: ['patient', data.id] }); qc.invalidateQueries({ queryKey: ['patient-overview', data.id] }); } });
+  return useMutation({ mutationFn: (data: Parameters<typeof patientService.update>[0]) => patientService.update(data), onSuccess: (_, data) => { qc.invalidateQueries({ queryKey: ['patients'] }); qc.invalidateQueries({ queryKey: ['patient', data.id] }); qc.invalidateQueries({ queryKey: ['patient-overview', data.id] }); qc.invalidateQueries({ queryKey: ['patient-dashboard-summary', data.id] }); } });
 }
 
 export function useDeletePatient() {
@@ -144,7 +153,7 @@ export function useGetVisitsByPatient(patientId: number | null) {
 
 export function useCreateVisit() {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: (data: Parameters<typeof visitService.create>[0]) => visitService.create(data), onSuccess: (_, data) => qc.invalidateQueries({ queryKey: ['visits', data.patientId] }) });
+  return useMutation({ mutationFn: (data: Parameters<typeof visitService.create>[0]) => visitService.create(data), onSuccess: (_, data) => { qc.invalidateQueries({ queryKey: ['visits', data.patientId] }); qc.invalidateQueries({ queryKey: ['patient-dashboard-summary', data.patientId] }); qc.invalidateQueries({ queryKey: ['patient-overview', data.patientId] }); } });
 }
 
 export function useUpdateVisit() {
@@ -171,7 +180,7 @@ export function useGetVisitPrescriptionContext(visitId: number | null) {
 
 export function useCreatePrescription() {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: (data: Parameters<typeof prescriptionService.create>[0]) => prescriptionService.create(data), onSuccess: (_, data) => qc.invalidateQueries({ queryKey: ['prescriptions', data.patientId] }) });
+  return useMutation({ mutationFn: (data: Parameters<typeof prescriptionService.create>[0]) => prescriptionService.create(data), onSuccess: (_, data) => { qc.invalidateQueries({ queryKey: ['prescriptions', data.patientId] }); qc.invalidateQueries({ queryKey: ['patient-dashboard-summary', data.patientId] }); } });
 }
 
 export function useUpdatePrescription() {
@@ -212,7 +221,7 @@ export function useGetAppointments(params?: { limit?: number; date?: string; sta
 export function useCreateAppointment() { const qc = useQueryClient(); return useMutation({ mutationFn: (data: Parameters<typeof appointmentService.create>[0]) => appointmentService.create(data), onSuccess: () => qc.invalidateQueries({ queryKey: ['appointments'] }) }); }
 export function useUpdateAppointment() { const qc = useQueryClient(); return useMutation({ mutationFn: (data: Parameters<typeof appointmentService.update>[0]) => appointmentService.update(data), onSuccess: () => qc.invalidateQueries({ queryKey: ['appointments'] }) }); }
 export function useGetVitalsByPatient(patientId: number | null) { return useQuery({ queryKey: ['vitals', patientId], queryFn: () => vitalService.getByPatient(patientId!), enabled: patientId !== null }); }
-export function useCreateVitals() { const qc = useQueryClient(); return useMutation({ mutationFn: (data: { patientId: number; vitalSigns: VitalSigns; recordedAt?: string }) => vitalService.create(data), onSuccess: (_, d) => qc.invalidateQueries({ queryKey: ['vitals', d.patientId] }) }); }
+export function useCreateVitals() { const qc = useQueryClient(); return useMutation({ mutationFn: (data: { patientId: number; vitalSigns: VitalSigns; recordedAt?: string }) => vitalService.create(data), onSuccess: (_, d) => { qc.invalidateQueries({ queryKey: ['vitals', d.patientId] }); qc.invalidateQueries({ queryKey: ['patient-dashboard-summary', d.patientId] }); } }); }
 
 export function useGetAllBeds() { return useQuery({ queryKey: ['beds'], queryFn: () => admissionService.getAllBeds() }); }
 export function useGetBedsByWard(ward: string | null) { return useQuery({ queryKey: ['beds', ward], queryFn: () => admissionService.getBedsByWard(ward!), enabled: !!ward }); }

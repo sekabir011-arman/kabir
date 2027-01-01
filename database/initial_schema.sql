@@ -3,6 +3,10 @@
 -- It creates no real accounts, passwords, clinical records, or financial records.
 -- It contains no DROP, TRUNCATE, or table-row deletion statements.
 SET NAMES utf8mb4;
+-- CANONICAL SCHEMA:
+-- This file is the only SQL schema source for fresh installations and upgrades
+-- documented by this repository. Standalone migration SQL is intentionally not
+-- required. All repair and Super Admin definitions are included below.
 -- admin_accounts
 CREATE TABLE IF NOT EXISTS admin_accounts (
     id              BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -1558,6 +1562,8 @@ CREATE TABLE IF NOT EXISTS patients (
 CREATE TABLE IF NOT EXISTS family_history_risk (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     patient_id BIGINT UNSIGNED NOT NULL,
+    visit_id BIGINT UNSIGNED NULL,
+    source_key VARCHAR(64) NULL,
     relationship VARCHAR(64) NOT NULL,
     condition_name VARCHAR(255) NOT NULL,
     age_of_onset INT UNSIGNED NULL,
@@ -1568,6 +1574,7 @@ CREATE TABLE IF NOT EXISTS family_history_risk (
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     KEY idx_family_history_patient (patient_id),
+    KEY idx_family_history_visit (patient_id, visit_id),
     KEY idx_family_history_condition (condition_name),
     CONSTRAINT fk_family_history_patient FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE RESTRICT,
     CONSTRAINT fk_family_history_recorded_by FOREIGN KEY (recorded_by_user_id) REFERENCES users(id) ON DELETE SET NULL
@@ -1609,6 +1616,7 @@ CREATE TABLE IF NOT EXISTS patient_medical_history (
     onset_date DATE NULL,
     recorded_date DATETIME NULL,
     encounter_id INT UNSIGNED NULL,
+    visit_id BIGINT UNSIGNED NULL,
     relationship VARCHAR(64) NULL,
     recorded_by_user_id BIGINT UNSIGNED NULL,
     reviewed_by_user_id BIGINT UNSIGNED NULL,
@@ -1619,6 +1627,7 @@ CREATE TABLE IF NOT EXISTS patient_medical_history (
     PRIMARY KEY (id),
     UNIQUE KEY uq_patient_history_source (patient_id, source_key),
     KEY idx_patient_history_category_status (patient_id, category, status),
+    KEY idx_patient_history_visit (patient_id, visit_id, category),
     KEY idx_patient_history_review (verification_status, recorded_date),
     CONSTRAINT fk_patient_history_patient FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE RESTRICT,
     CONSTRAINT fk_patient_history_recorded_by FOREIGN KEY (recorded_by_user_id) REFERENCES users(id) ON DELETE SET NULL,
@@ -2245,6 +2254,9 @@ CREATE TABLE IF NOT EXISTS notifications (
     is_demo TINYINT(1) NOT NULL DEFAULT 0,
     user_id BIGINT UNSIGNED DEFAULT NULL COMMENT 'NULL = broadcast to all',
     patient_id BIGINT UNSIGNED DEFAULT NULL,
+    visit_id BIGINT UNSIGNED DEFAULT NULL,
+    prescription_id BIGINT UNSIGNED DEFAULT NULL,
+    source_key VARCHAR(128) DEFAULT NULL,
     type ENUM('alert', 'reminder', 'handover', 'lab_result', 'appointment', 'system', 'message') NOT NULL,
     title VARCHAR(255) NOT NULL,
     message TEXT DEFAULT NULL,
@@ -2256,6 +2268,9 @@ CREATE TABLE IF NOT EXISTS notifications (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_notif_user (user_id),
     INDEX idx_notif_patient (patient_id),
+    INDEX idx_notif_visit (visit_id),
+    INDEX idx_notif_prescription (prescription_id),
+    UNIQUE KEY uq_notifications_source_key (source_key),
     INDEX idx_notif_read (is_read),
     INDEX idx_notif_type (type),
     INDEX idx_notif_created (created_at),
@@ -2359,6 +2374,7 @@ CREATE TABLE IF NOT EXISTS visits (
     diagnosis TEXT DEFAULT NULL,
     notes TEXT DEFAULT NULL,
     clinical_context JSON DEFAULT NULL,
+    idempotency_key VARCHAR(128) DEFAULT NULL,
     created_by BIGINT UNSIGNED DEFAULT NULL,
     deleted_at DATETIME DEFAULT NULL,
     deleted_by_user_id BIGINT UNSIGNED DEFAULT NULL,
@@ -2378,7 +2394,6 @@ CREATE TABLE IF NOT EXISTS visits (
     FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
     FOREIGN KEY (deleted_by_user_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
-
 -- classroom_class_schedules
 CREATE TABLE IF NOT EXISTS classroom_class_schedules (
             id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -2888,6 +2903,11 @@ CREATE TABLE IF NOT EXISTS prescriptions (
     amended_from_id BIGINT UNSIGNED DEFAULT NULL,
     superseded_by_id BIGINT UNSIGNED DEFAULT NULL,
     submitted_at DATETIME DEFAULT NULL,
+    idempotency_key VARCHAR(128) DEFAULT NULL,
+    emergency_date_time DATETIME DEFAULT NULL,
+    clinical_snapshot JSON DEFAULT NULL,
+    allergy_warning JSON DEFAULT NULL,
+    allergy_override JSON DEFAULT NULL,
     valid_until DATE DEFAULT NULL,
     advice TEXT DEFAULT NULL,
     follow_up_date DATE DEFAULT NULL,
@@ -2906,6 +2926,7 @@ CREATE TABLE IF NOT EXISTS prescriptions (
     INDEX idx_prescriptions_status (status),
     INDEX idx_prescriptions_patient_status (patient_id, status),
     INDEX idx_prescriptions_draft_owner (draft_owner_user_id),
+    INDEX idx_prescriptions_idempotency (idempotency_key),
     INDEX idx_prescriptions_prescribing_doctor (prescribing_doctor_profile_id),
     INDEX idx_prescriptions_signing_doctor (signing_doctor_profile_id),
     UNIQUE KEY uq_prescriptions_reference (reference_number),
@@ -2925,6 +2946,30 @@ CREATE TABLE IF NOT EXISTS prescriptions (
     FOREIGN KEY (amended_from_id) REFERENCES prescriptions(id) ON DELETE SET NULL,
     FOREIGN KEY (superseded_by_id) REFERENCES prescriptions(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
+
+-- emergency_dispositions
+CREATE TABLE IF NOT EXISTS emergency_dispositions (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    patient_id BIGINT UNSIGNED NOT NULL,
+    visit_id BIGINT UNSIGNED NOT NULL,
+    prescription_id BIGINT UNSIGNED DEFAULT NULL,
+    responsible_user_id BIGINT UNSIGNED NOT NULL,
+    action_type ENUM('admit','refer','discharge','observe') NOT NULL,
+    clinical_notes TEXT DEFAULT NULL,
+    destination VARCHAR(255) DEFAULT NULL,
+    admission_details JSON DEFAULT NULL,
+    source_key VARCHAR(128) DEFAULT NULL,
+    action_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_emergency_disposition_source (source_key),
+    INDEX idx_emergency_disposition_patient_visit (patient_id, visit_id),
+    INDEX idx_emergency_disposition_action (action_type, action_at),
+    FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE RESTRICT,
+    FOREIGN KEY (visit_id) REFERENCES visits(id) ON DELETE RESTRICT,
+    FOREIGN KEY (prescription_id) REFERENCES prescriptions(id) ON DELETE SET NULL,
+    FOREIGN KEY (responsible_user_id) REFERENCES users(id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- vital_signs
 CREATE TABLE IF NOT EXISTS vital_signs (
@@ -3016,6 +3061,8 @@ CREATE TABLE IF NOT EXISTS prescription_medications (
     timing_instructions TEXT DEFAULT NULL,
     drug_name VARCHAR(255) DEFAULT NULL,
     is_controlled TINYINT(1) NOT NULL DEFAULT 0,
+    controlled_justification TEXT DEFAULT NULL,
+    brand_name VARCHAR(255) DEFAULT NULL,
     dispensed_as VARCHAR(32) DEFAULT NULL,
     substituted_brand VARCHAR(255) DEFAULT NULL,
     titration_json TEXT DEFAULT NULL,

@@ -96,10 +96,6 @@ import {
   type TreatmentTemplate,
   searchTreatmentTemplates,
 } from "./TreatmentTemplates";
-import {
-  loadAllergyOverrides,
-  saveAllergyOverrides,
-} from "./patientDashboardTypes";
 // ─── Error Boundary ────────────────────────────────────────────────────────────
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -173,6 +169,9 @@ interface UpgradedPrescriptionEMRProps {
     diagnosis: string | null;
     medications: Medication[];
     notes: string | null;
+    allergyWarning?: Record<string, unknown> | null;
+    allergyOverride?: Record<string, unknown> | null;
+    idempotencyKey?: string;
   }) => void;
   onCancel: () => void;
   isLoading?: boolean;
@@ -210,6 +209,12 @@ interface RxDrug {
   discontinuedAt?: number;
   /** Controlled/narcotic drug flag — triggers legal justification requirement */
   isControlled?: boolean;
+  controlledJustification?: string;
+  ivImDoseFormat?: "single" | "loading-maintenance" | "infusion" | "";
+  loadingDose?: string;
+  maintenanceDose?: string;
+  infusionRate?: string;
+  infusionUnit?: "mcg/kg/min" | "mg/hr";
 }
 
 // ─── Drug interaction pairs (module-level for component access) ──────────────
@@ -726,12 +731,22 @@ function UpgradedPrescriptionEMRInner(props: UpgradedPrescriptionEMRProps) {
     userRole === "doctor";
 
   const DRAFT_KEY = `medicare_rx_draft_${patientId}`;
+  const prescriptionIdempotencyRef = useRef(
+    `prescription:${patientId}:${visitId ?? "no-visit"}:${crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`}`,
+  );
+  const prescriptionSubmitGuardRef = useRef(false);
 
   // ── Allergy alert state ──────────────────────────────────────────────────────
   const [allergyAlert, setAllergyAlert] = useState<{
     drugId: string;
     drugName: string;
     allergen: string;
+  } | null>(null);
+  const [allergyOverrideRecord, setAllergyOverrideRecord] = useState<{
+    drugName: string;
+    allergen: string;
+    warning: string;
+    justification: string;
   } | null>(null);
   const [showOverrideForm, setShowOverrideForm] = useState(false);
   const [overrideJustification, setOverrideJustification] = useState("");
@@ -1389,6 +1404,11 @@ function UpgradedPrescriptionEMRInner(props: UpgradedPrescriptionEMRProps) {
     Number.parseFloat(patientWeight) <= 0;
 
   function handleSave() {
+    if (prescriptionSubmitGuardRef.current) return;
+    prescriptionSubmitGuardRef.current = true;
+    window.setTimeout(() => {
+      prescriptionSubmitGuardRef.current = false;
+    }, 1500);
     const medications: Medication[] = rxDrugs.map((d) => ({
       name: `${d.drugForm ? `${d.drugForm} ` : ""}${d.drugName}${d.brandName ? ` (${d.brandName})` : ""}`,
       dose: d.dose,
@@ -1413,6 +1433,15 @@ function UpgradedPrescriptionEMRInner(props: UpgradedPrescriptionEMRProps) {
       specialInstructionBn: d.specialInstructionBn,
       isPrn: d.isPrn ? "true" : "false",
       prnCondition: d.prnCondition || "",
+      isControlled: d.isControlled ? "true" : "false",
+      controlledJustification: d.controlledJustification || "",
+      dispensedAs: d.dispensedAs || "",
+      substitutedBrand: d.substitutedBrand || "",
+      ivImDoseFormat: d.ivImDoseFormat || "",
+      loadingDose: d.loadingDose || "",
+      maintenanceDose: d.maintenanceDose || "",
+      infusionRate: d.infusionRate || "",
+      infusionUnit: d.infusionUnit || "",
     }));
 
     // Intern draft-lock: show modal instead of saving as active
@@ -1437,6 +1466,13 @@ function UpgradedPrescriptionEMRInner(props: UpgradedPrescriptionEMRProps) {
         diagnoses.length > 0 ? diagnoses.join(" + ") : diagnosis || null,
       medications,
       notes: adviceText || null,
+      allergyWarning: allergyAlert ? {
+        drugName: allergyAlert.drugName,
+        allergen: allergyAlert.allergen,
+        warning: `Prescribed drug matches patient allergy: ${allergyAlert.allergen}`,
+      } : null,
+      allergyOverride: allergyOverrideRecord,
+      idempotencyKey: prescriptionIdempotencyRef.current,
     });
 
     // Determine label for admitted patients
@@ -2510,47 +2546,12 @@ function UpgradedPrescriptionEMRInner(props: UpgradedPrescriptionEMRProps) {
                               disabled={!overrideJustification.trim()}
                               onClick={() => {
                                 if (!overrideJustification.trim()) return;
-                                const doctorEmail = getDoctorEmail();
-                                const snapId = `rx_override_${patientId}_${Date.now()}`;
-                                const override: AllergyOverrideRecord = {
+                                setAllergyOverrideRecord({
                                   drugName: allergyAlert.drugName,
-                                  overriddenBy: doctorEmail,
-                                  overriddenAt: Date.now(),
+                                  allergen: allergyAlert.allergen,
+                                  warning: `Prescribed drug matches patient allergy: ${allergyAlert.allergen}`,
                                   justification: overrideJustification.trim(),
-                                  prescriptionId: snapId,
-                                };
-                                const existing = loadAllergyOverrides(
-                                  doctorEmail,
-                                  patientId.toString(),
-                                );
-                                saveAllergyOverrides(
-                                  doctorEmail,
-                                  patientId.toString(),
-                                  [...existing, override],
-                                );
-                                try {
-                                  const auditKey = "medicare_audit_overrides";
-                                  const audits = JSON.parse(
-                                    storage.getItem(auditKey) || "[]",
-                                  ) as unknown[];
-                                  audits.push({
-                                    type: "AllergyOverride",
-                                    doctorName:
-                                      currentDoctor?.name ?? doctorEmail,
-                                    drugName: allergyAlert.drugName,
-                                    patientName:
-                                      patientName ?? patientId.toString(),
-                                    allergen: allergyAlert.allergen,
-                                    justification: overrideJustification.trim(),
-                                    timestamp: new Date().toISOString(),
-                                  });
-                                  storage.setItem(
-                                    auditKey,
-                                    JSON.stringify(audits),
-                                  );
-                                } catch {
-                                  /* ignore */
-                                }
+                                });
                                 toast.warning(
                                   `Allergy override recorded for ${allergyAlert.drugName}`,
                                   {

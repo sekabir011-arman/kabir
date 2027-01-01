@@ -1,8 +1,10 @@
 # cPanel database import guide
 
-## Current status: do not import yet
+## Current status
 
-There is not currently a safe `database/initial_schema.sql` to import. Core application table definitions are absent from this repository, and the existing module SQL files are upgrade migrations rather than a complete initial schema. Importing them into an empty database will fail or leave an incomplete application.
+Use `database/initial_schema.sql` as the only SQL schema source for a fresh
+MariaDB 10.11 database. The standalone repair migration SQL files have been
+consolidated into this schema.
 
 The reported cPanel server is MariaDB 10.11.13-MariaDB-cll-lve. The phpMyAdmin connection details show a connected account name different from the intended application database username `drarmank_arman`; verify which exact cPanel-created username should be configured as `DB_USER`. No phpMyAdmin session URL or account was accessed by this audit.
 
@@ -32,11 +34,9 @@ The export is a structure reference, not permission to copy old table data or to
 
 ## Files that are not initial import files
 
-- `public_html/api/*/rollback.sql`: destructive rollback operations.
-- `*.reconciliation.sql`: legacy-state diagnosis/repair guidance.
-- `public_html/api/migrate.php`: data migration/import functionality.
-- `public_html/api/init.php`: refers to migration files absent from this repository.
-- Module `migration.sql` / `schema.sql` files: incomplete upgrade assets; some contain `ALTER TABLE`, data backfills, seed inserts, or assume pre-existing tables.
+- Module API migration endpoints are runtime compatibility checks, not SQL
+  sources. Do not run historical or rollback SQL unless an explicit database
+  change is reviewed and approved.
 
 ## Import verification
 

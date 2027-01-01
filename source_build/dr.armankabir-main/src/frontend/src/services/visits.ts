@@ -8,7 +8,7 @@
 
 import { get, post, del } from '../lib/apiClient';
 import type { Visit } from '../types';
-import { mapListFromApi, mapFromApi, type Mapping, toNumber } from '../lib/mappers';
+import { mapListFromApi, mapFromApi, type Mapping, toNumber, parseJsonObject } from '../lib/mappers';
 
 // ── Visit API mapping ────────────────────────────────────────────────────
 
@@ -26,6 +26,7 @@ const visitMapping: Mapping<Visit> = {
   createdAt: 'created_at',
   responsibleDoctorId: 'responsible_doctor_id',
   createdByUserId: 'created_by_user_id',
+  clinicalContext: 'clinical_context',
 };
 
 const visitTransforms = {
@@ -34,6 +35,7 @@ const visitTransforms = {
   responsibleDoctorId: (v: any) => toNumber(v),
   createdByUserId: (v: any) => toNumber(v),
   vitalSigns: (v: any) => (v && typeof v === 'object' ? v : null),
+  clinicalContext: (v: any) => (v && typeof v === 'object' ? v : parseJsonObject(v)),
 };
 
 // ── Request DTOs ─────────────────────────────────────────────────────────
@@ -49,6 +51,7 @@ export interface CreateVisitData {
   notes?: string | null;
   visitType?: string;
   clinicalContext?: Record<string, any> | null;
+  idempotencyKey?: string;
 }
 
 export interface UpdateVisitData extends Partial<CreateVisitData> {
@@ -86,6 +89,7 @@ export const visitService = {
       notes: data.notes || null,
       visitType: data.visitType ?? 'outpatient',
       clinicalContext: data.clinicalContext ?? null,
+      idempotencyKey: data.idempotencyKey,
     };
     const result = await post<Record<string, any>>('/visits/create.php', payload);
     return mapFromApi<Visit>(result, visitMapping, visitTransforms)!;

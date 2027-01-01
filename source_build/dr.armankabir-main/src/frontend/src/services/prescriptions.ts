@@ -8,7 +8,7 @@
 
 import { get, post } from '../lib/apiClient';
 import type { Prescription } from '../types';
-import { mapListFromApi, mapFromApi, type Mapping, toNumber } from '../lib/mappers';
+import { mapListFromApi, mapFromApi, parseJsonObject, type Mapping, toNumber } from '../lib/mappers';
 
 // ── Prescription API mapping ─────────────────────────────────────────────
 
@@ -36,6 +36,10 @@ const prescriptionMapping: Mapping<Prescription> = {
   approvedAt: 'approved_at',
   rejectionFeedback: 'rejection_feedback',
   createdAt: 'created_at',
+  emergencyDateTime: 'emergency_date_time',
+  clinicalSnapshot: 'clinical_snapshot',
+  allergyWarning: 'allergy_warning',
+  allergyOverride: 'allergy_override',
 };
 
 const prescriptionTransforms = {
@@ -57,7 +61,21 @@ const prescriptionTransforms = {
     isControlled: med.isControlled ?? med.is_controlled,
     dispensedAs: med.dispensedAs ?? med.dispensed_as,
     substitutedBrand: med.substitutedBrand ?? med.substituted_brand,
+    brandName: med.brandName ?? med.brand_name,
+    controlledJustification: med.controlledJustification ?? med.controlled_justification,
+    ivImDoseFormat: med.ivImDoseFormat ?? med.iv_im_dose_format,
+    loadingDose: med.loadingDose ?? med.loading_dose,
+    maintenanceDose: med.maintenanceDose ?? med.maintenance_dose,
+    infusionRate: med.infusionRate ?? med.infusion_rate,
+    infusionUnit: med.infusionUnit ?? med.infusion_unit,
+    isPrn: med.isPrn ?? med.is_prn,
+    prnCondition: med.prnCondition ?? med.prn_condition,
+    prescriptionType: med.prescriptionType ?? med.prescription_type,
+    titration: med.titration ? (typeof med.titration === 'string' ? JSON.parse(med.titration) : med.titration) : undefined,
   })) : []),
+  clinicalSnapshot: (v: any) => parseJsonObject(v),
+  allergyWarning: (v: any) => parseJsonObject(v),
+  allergyOverride: (v: any) => parseJsonObject(v),
 };
 
 // ── Request DTOs ─────────────────────────────────────────────────────────
@@ -76,6 +94,11 @@ export interface CreatePrescriptionData {
   sourceType?: 'opd' | 'emergency' | 'ward' | 'follow_up';
   status?: 'draft' | 'pending_approval' | 'issued';
   validUntil?: string | null;
+  idempotencyKey?: string;
+  emergencyDateTime?: string | null;
+  clinicalSnapshot?: Record<string, unknown> | null;
+  allergyWarning?: Record<string, unknown> | null;
+  allergyOverride?: Record<string, unknown> | null;
 }
 
 export interface UpdatePrescriptionData extends Partial<CreatePrescriptionData> {
@@ -129,6 +152,11 @@ export const prescriptionService = {
       sourceType: data.sourceType ?? 'opd',
       status: data.status,
       validUntil: data.validUntil ?? null,
+      idempotencyKey: data.idempotencyKey,
+      emergencyDateTime: data.emergencyDateTime ?? null,
+      clinicalSnapshot: data.clinicalSnapshot ?? null,
+      allergyWarning: data.allergyWarning ?? null,
+      allergyOverride: data.allergyOverride ?? null,
     });
     // create.php returns { id, message } — fetch full record
     const rxId = result?.id;
@@ -149,6 +177,10 @@ export const prescriptionService = {
       advice: data.advice,
       followUpDate: data.followUpDate,
       validUntil: data.validUntil,
+      emergencyDateTime: data.emergencyDateTime,
+      clinicalSnapshot: data.clinicalSnapshot,
+      allergyWarning: data.allergyWarning,
+      allergyOverride: data.allergyOverride,
     });
   },
 
@@ -165,6 +197,28 @@ export const prescriptionService = {
   /** Submit, approve, reject, issue, amend or cancel through server-authoritative transitions */
   async   action(id: number, action: 'submit' | 'approve' | 'reject' | 'request_changes' | 'issue' | 'amend' | 'cancel', data: Record<string, unknown> = {}): Promise<any> {
     return post<Record<string, any>>('/prescriptions/action.php', { id, action, ...data });
+  },
+  async recordAllergyOverride(data: {
+    prescriptionId: number;
+    drugName: string;
+    allergen: string;
+    warning?: string;
+    justification: string;
+  }): Promise<any> {
+    return post('/prescriptions/allergy-override.php', data);
+  },
+  async recordEmergencyDisposition(data: {
+    patientId: number;
+    visitId: number;
+    prescriptionId?: number;
+    actionType: 'admit' | 'refer' | 'discharge' | 'observe';
+    clinicalNotes?: string;
+    destination?: string;
+    admissionDetails?: Record<string, unknown>;
+    actionAt?: string;
+    idempotencyKey?: string;
+  }): Promise<any> {
+    return post('/emergency/disposition.php', data);
   },
 
   async recordAdministration(data: {

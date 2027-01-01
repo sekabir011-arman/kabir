@@ -73,6 +73,10 @@ try {
             follow_up_date = :follow_up_date,
             clinical_notes = :clinical_notes,
             valid_until = :valid_until,
+            emergency_date_time = :emergency_date_time,
+            clinical_snapshot = :clinical_snapshot,
+            allergy_warning = :allergy_warning,
+            allergy_override = :allergy_override,
             updated_at = NOW()
         WHERE id = :id
     ');
@@ -85,6 +89,16 @@ try {
         ':follow_up_date' => $input['followUpDate'] ?? $existing['follow_up_date'] ?? null,
         ':clinical_notes' => $input['clinicalNotes'] ?? $existing['clinical_notes'] ?? null,
         ':valid_until' => $input['validUntil'] ?? $existing['valid_until'] ?? null,
+        ':emergency_date_time' => $input['emergencyDateTime'] ?? $existing['emergency_date_time'] ?? null,
+        ':clinical_snapshot' => isset($input['clinicalSnapshot']) && is_array($input['clinicalSnapshot'])
+            ? json_encode($input['clinicalSnapshot'], JSON_UNESCAPED_UNICODE)
+            : ($existing['clinical_snapshot'] ?? null),
+        ':allergy_warning' => isset($input['allergyWarning']) && is_array($input['allergyWarning'])
+            ? json_encode($input['allergyWarning'], JSON_UNESCAPED_UNICODE)
+            : ($existing['allergy_warning'] ?? null),
+        ':allergy_override' => isset($input['allergyOverride']) && is_array($input['allergyOverride'])
+            ? json_encode($input['allergyOverride'], JSON_UNESCAPED_UNICODE)
+            : ($existing['allergy_override'] ?? null),
         ':id' => $id,
     ]);
     
@@ -102,7 +116,8 @@ try {
                 infusion_rate, infusion_unit, sort_order,
                 generic_name, strength, dose_unit, quantity, refill_count,
                 timing_instructions, drug_name, is_controlled, dispensed_as,
-                substituted_brand, titration_json, prescription_type
+                substituted_brand, titration_json, prescription_type,
+                brand_name, controlled_justification
             ) VALUES (
                 :prescription_id, :name, :dose, :frequency, :duration, :instructions,
                 :drug_form, :route, :is_prn, :prn_condition,
@@ -110,7 +125,8 @@ try {
                 :infusion_rate, :infusion_unit, :sort_order,
                 :generic_name, :strength, :dose_unit, :quantity, :refill_count,
                 :timing_instructions, :drug_name, :is_controlled, :dispensed_as,
-                :substituted_brand, :titration_json, :prescription_type
+                :substituted_brand, :titration_json, :prescription_type,
+                :brand_name, :controlled_justification
             )
         ');
         
@@ -120,6 +136,14 @@ try {
             $frequency = trim((string) ($med['frequency'] ?? ''));
             if ($name === '' || $dose === '' || $frequency === '') {
                 throw new InvalidArgumentException('Medication name, dose and frequency are required');
+            }
+            $isControlled = (int) filter_var(
+                $med['isControlled'] ?? $med['is_controlled'] ?? false,
+                FILTER_VALIDATE_BOOLEAN
+            );
+            $controlledJustification = trim((string) ($med['controlledJustification'] ?? $med['controlled_justification'] ?? ''));
+            if ($isControlled && $controlledJustification === '') {
+                throw new InvalidArgumentException('Clinical justification is required for a controlled drug.');
             }
             $medStmt->execute([
                 ':prescription_id' => $id,
@@ -144,12 +168,14 @@ try {
                 ':quantity' => $med['quantity'] ?? null,
                 ':refill_count' => isset($med['refillCount']) ? (int) $med['refillCount'] : null,
                 ':timing_instructions' => $med['timingInstructions'] ?? $med['timing_instructions'] ?? null,
-                ':drug_name' => $med['drugName'] ?? null,
-                ':is_controlled' => (int) filter_var($med['isControlled'] ?? false, FILTER_VALIDATE_BOOLEAN),
+                ':drug_name' => $med['drugName'] ?? $med['drug_name'] ?? $name,
+                ':is_controlled' => $isControlled,
                 ':dispensed_as' => $med['dispensedAs'] ?? null,
                 ':substituted_brand' => $med['substitutedBrand'] ?? null,
                 ':titration_json' => isset($med['titration']) ? json_encode($med['titration'], JSON_UNESCAPED_UNICODE) : null,
                 ':prescription_type' => $med['prescriptionType'] ?? null,
+                ':brand_name' => $med['brandName'] ?? $med['brand_name'] ?? null,
+                ':controlled_justification' => $controlledJustification ?: null,
             ]);
         }
     }

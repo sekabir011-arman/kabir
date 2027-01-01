@@ -205,6 +205,11 @@ export interface Medication {
   infusionRate?: string;
   /** Infusion unit: 'mcg/kg/min' | 'mg/hr' */
   infusionUnit?: string;
+  brandName?: string;
+  isControlled?: string;
+  controlledJustification?: string;
+  dispensedAs?: string;
+  substitutedBrand?: string;
   /** Whether this drug came from an emergency prescription auto-linked to inpatient */
   fromEmergencyRx?: string;
   /** Timestamp when auto-linked from emergency Rx */
@@ -264,6 +269,7 @@ export interface Visit {
   chiefComplaint: string;
   historyOfPresentIllness?: string;
   vitalSigns: VitalSigns;
+  clinicalContext?: Record<string, any> | null;
   physicalExamination?: string;
   diagnosis?: string;
   notes?: string;
@@ -300,6 +306,10 @@ export interface Prescription {
   approvedBy?: number;
   approvedAt?: string;
   rejectionFeedback?: string;
+  emergencyDateTime?: string;
+  clinicalSnapshot?: Record<string, unknown>;
+  allergyWarning?: Record<string, unknown>;
+  allergyOverride?: Record<string, unknown>;
   createdAt: string;
 }
 // Appointment type (MySQL schema mapping)

@@ -118,6 +118,9 @@ try {
                    "dispensed_as", pm.dispensed_as,
                    "substituted_brand", pm.substituted_brand,
                    "prescription_type", pm.prescription_type,
+                   "brand_name", pm.brand_name,
+                   "controlled_justification", pm.controlled_justification,
+                   "titration_json", pm.titration_json,
                    "sort_order", pm.sort_order
                ) ORDER BY pm.sort_order ASC)
                FROM prescription_medications pm WHERE pm.prescription_id = p.id) as medications

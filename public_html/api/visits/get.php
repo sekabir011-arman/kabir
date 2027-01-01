@@ -23,6 +23,7 @@ try {
     $visit['created_by_user_id'] = isset($visit['created_by']) ? (int) $visit['created_by'] : null;
     requirePatientScope($user, (int) $visit['patient_id']);
     $visit['vital_signs'] = !empty($visit['vital_signs']) ? json_decode($visit['vital_signs'], true) : null;
+    $visit['clinical_context'] = !empty($visit['clinical_context']) ? json_decode((string) $visit['clinical_context'], true) : null;
     successResponse($visit);
 } catch (\Exception $e) {
     error_log('Get visit error: ' . $e->getMessage());

@@ -72,9 +72,7 @@ import {
   checkDrugAllergyMatch,
   getAllergiesForPatient,
 } from "../components/UpgradedPrescriptionEMR";
-import { addEmergencyNotification } from "../components/patientDashboardTypes";
 import { useEmailAuth } from "../hooks/useEmailAuth";
-import { appendAuditLog } from "../hooks/useAdminSave";
 import {
   generateRegisterNumber,
   getPrescriptionHeaderImage,
@@ -87,6 +85,8 @@ import {
 } from "../hooks/useQueries";
 import type { Medication, Patient, Prescription } from "../types";
 import { storage } from "../lib/storageAdapter";
+import { post } from "../lib/apiClient";
+import { prescriptionService } from "../services/prescriptions";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -364,6 +364,9 @@ interface RxDrug {
   routeBn: string;
   drugName: string;
   brandName: string;
+  genericName?: string;
+  strength?: string;
+  doseUnit?: string;
   dose: string;
   duration: string;
   durationBn: string;
@@ -509,7 +512,7 @@ function printEmergencyPrescription(opts: {
     patient,
     age,
     doctor,
-    emergencyDateTime,
+    emergencyDateTime: effectiveEmergencyDateTime,
     cc,
     hpi,
     pmh,
@@ -755,6 +758,13 @@ export default function EmergencyPrescription() {
 
   // ── Time of Emergency (editable) ─────────────────────────────────────────────
   const [emergencyTimeOverride, setEmergencyTimeOverride] = useState("");
+  const effectiveEmergencyDateTime = useMemo(
+    () =>
+      emergencyTimeOverride
+        ? new Date(`${format(emergencyDateTime, "yyyy-MM-dd")}T${emergencyTimeOverride}:00`)
+        : emergencyDateTime,
+    [emergencyDateTime, emergencyTimeOverride],
+  );
 
   // ── Allergy & interaction alerts ──────────────────────────────────────────────
   const unifiedAllergies = useMemo(
@@ -767,6 +777,12 @@ export default function EmergencyPrescription() {
   } | null>(null);
   const [showOverride, setShowOverride] = useState(false);
   const [overrideJust, setOverrideJust] = useState("");
+  const [allergyOverrideRecord, setAllergyOverrideRecord] = useState<{
+    drugName: string;
+    allergen: string;
+    warning: string;
+    justification: string;
+  } | null>(null);
   const interactionWarnings = useMemo(
     () => checkDrugInteractions(drugs),
     [drugs],
@@ -780,6 +796,10 @@ export default function EmergencyPrescription() {
 
   // ── Save state ────────────────────────────────────────────────────────────────
   const [saving, setSaving] = useState(false);
+  const saveInFlightRef = useRef(false);
+  const emergencyIdempotencyRef = useRef(
+    `emergency-rx:${crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`}`,
+  );
   const [finalized, setFinalized] = useState(false);
   const [_savedPrescriptionId, setSavedPrescriptionId] = useState<
     string | null
@@ -1057,6 +1077,7 @@ export default function EmergencyPrescription() {
 
   // ── Save & Finalize ───────────────────────────────────────────────────────────
   async function handleSave() {
+    if (saveInFlightRef.current) return;
     if (!selectedPatient) {
       toast.error("Please select a patient first.");
       return;
@@ -1075,9 +1096,15 @@ export default function EmergencyPrescription() {
       return;
     }
 
+    saveInFlightRef.current = true;
     setSaving(true);
+    let createdEmergencyVisitId: number | null = null;
+    let emergencyPrescriptionCreated = false;
     try {
-      const now = BigInt(Date.now()) * 1_000_000n;
+      const effectiveEmergencyDate = emergencyTimeOverride
+        ? new Date(`${format(emergencyDateTime, "yyyy-MM-dd")}T${emergencyTimeOverride}:00`)
+        : emergencyDateTime;
+      const now = BigInt(effectiveEmergencyDate.getTime()) * 1_000_000n;
       const visitNano = now;
 
       // 1. Create emergency visit
@@ -1105,7 +1132,27 @@ export default function EmergencyPrescription() {
         diagnosis: diagnosis.trim() || null,
         notes: adviceText.trim() || null,
         visitType: "emergency",
+        idempotencyKey: emergencyIdempotencyRef.current + ':visit',
+        clinicalContext: {
+          chiefComplaint: cc.trim(),
+          historyOfPresentIllness: hpi.trim(),
+          pastMedicalHistory: pmh.trim(),
+          drugHistory: dh.trim(),
+          examination: oe.trim(),
+          emergencyVitals: {
+            bloodPressure: vBpSys && vBpDia ? `${vBpSys}/${vBpDia}` : vBpSys,
+            pulse: vPulse,
+            oxygenSaturation: vSpo2,
+            respiratoryRate: "",
+            temperature: vTemp,
+            randomBloodSugar: vRbs,
+            gcs: vGcs,
+            weight: vWeight,
+          },
+          emergencyDateTime: effectiveEmergencyDate.toISOString(),
+        },
       });
+      createdEmergencyVisitId = newVisit.id;
       setVisitId(newVisit.id.toString());
 
       // 2. Build medications
@@ -1138,6 +1185,20 @@ export default function EmergencyPrescription() {
         // Extended fields stored as strings for index compat
         isControlled: d.isControlled ? "true" : "false",
         controlledJustification: d.controlledJustification || "",
+        genericName: d.genericName || "",
+        strength: d.strength || "",
+        doseUnit: d.doseUnit || "",
+        ivImDoseFormat: d.ivImDoseFormat || "",
+        loadingDose: d.loadingDose || "",
+        maintenanceDose: d.maintenanceDose || "",
+        infusionRate: d.infusionRate || "",
+        infusionUnit: d.infusionUnit || "",
+        titration: d.titrationEnabled ? {
+          stage1Dose: d.titrationStage1Dose,
+          stage1Duration: d.titrationStage1Duration,
+          stage2Dose: d.titrationStage2Dose,
+          stage2Duration: d.titrationStage2Duration,
+        } : null,
         dispensedAs: d.dispensedAs || "",
         substitutedBrand: d.substitutedBrand || "",
         prescriptionType: "emergency",
@@ -1162,30 +1223,133 @@ export default function EmergencyPrescription() {
         advice: adviceText.trim() || null,
         followUpDate: followUpDate || null,
         validUntil: validUntil || null,
+        idempotencyKey: emergencyIdempotencyRef.current,
+        emergencyDateTime: effectiveEmergencyDate.toISOString(),
+        clinicalSnapshot: {
+          chiefComplaint: cc.trim(),
+          hpi: hpi.trim(),
+          pmh: pmh.trim(),
+          drugHistory: dh.trim(),
+          examination: oe.trim(),
+          diagnosis: diagnosis.trim(),
+          vitals: {
+            bloodPressure: vBpSys && vBpDia ? `${vBpSys}/${vBpDia}` : vBpSys,
+            pulse: vPulse,
+            oxygenSaturation: vSpo2,
+            temperature: vTemp,
+            randomBloodSugar: vRbs,
+            gcs: vGcs,
+            weight: vWeight,
+          },
+          advice: adviceText.trim(),
+          counselling: counselling.trim(),
+          emergencyDateTime: effectiveEmergencyDate.toISOString(),
+        },
+        allergyWarning: allergyAlert ? {
+          drugName: allergyAlert.drugName,
+          allergen: allergyAlert.allergen,
+          warning: `Prescribed drug matches patient allergy: ${allergyAlert.allergen}`,
+        } : null,
+        allergyOverride: allergyOverrideRecord,
       });
+      emergencyPrescriptionCreated = true;
+
+      if (allergyOverrideRecord) {
+        await prescriptionService.recordAllergyOverride({
+          prescriptionId: newRx.id,
+          drugName: allergyOverrideRecord.drugName,
+          allergen: allergyOverrideRecord.allergen,
+          warning: allergyOverrideRecord.warning,
+          justification: allergyOverrideRecord.justification,
+        });
+      }
 
       // 5. Create nurse notification for emergency Rx
-      addEmergencyNotification({
-        type: "EMERGENCY_RX",
-        patientId: selectedPatient.id.toString(),
-        patientName: selectedPatient.fullName,
-        prescriptionId: newRx.id.toString(),
-        time: new Date().toISOString(),
-        acknowledged: false,
+      await post("/notifications/create.php", {
+        patient_id: selectedPatient.id,
+        visit_id: newVisit.id,
+        prescription_id: newRx.id,
+        source_key: `emergency-notification:${newRx.id}`,
+        type: "alert",
+        severity: "emergency",
+        title: `Emergency prescription for ${selectedPatient.fullName}`,
+        message: `Emergency prescription ${newRx.referenceNumber ?? `#${newRx.id}`} requires nurse awareness.`,
+        link_url: `/PatientProfile?id=${selectedPatient.id}`,
       });
 
       setSavedPrescriptionId(newRx.id.toString());
       setFinalized(true);
+      emergencyIdempotencyRef.current =
+        `emergency-rx:${crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`}`;
       toast.success("Emergency prescription saved & finalized!", {
         description: `Patient: ${selectedPatient.fullName} | ${format(new Date(), "dd MMM yyyy, HH:mm")}`,
         duration: 6000,
       });
     } catch (err) {
       console.error(err);
+      if (createdEmergencyVisitId && !emergencyPrescriptionCreated) {
+        await post("/visits/delete.php", { id: createdEmergencyVisitId }).catch(() => {});
+      }
       toast.error("Failed to save prescription. Please try again.");
     } finally {
+      saveInFlightRef.current = false;
       setSaving(false);
     }
+  }
+
+  async function saveDisposition(
+    actionType: "admit" | "refer" | "discharge" | "observe",
+  ) {
+    if (!selectedPatient || !visitId) {
+      toast.error("A saved emergency visit is required.");
+      return;
+    }
+    try {
+      await prescriptionService.recordEmergencyDisposition({
+        patientId: selectedPatient.id,
+        visitId: Number(visitId),
+        prescriptionId: _savedPrescriptionId ? Number(_savedPrescriptionId) : undefined,
+        actionType,
+        clinicalNotes:
+          actionType === "discharge"
+            ? dischargeInstructions
+            : actionType === "refer"
+              ? referReason
+              : oe,
+        destination:
+          actionType === "refer"
+            ? `${referSpecialist} ${referHospital}`.trim()
+            : actionType === "admit"
+              ? "Inpatient admission"
+              : undefined,
+        admissionDetails:
+          actionType === "admit"
+            ? { admissionRequested: true, visitType: "emergency" }
+            : actionType === "observe"
+              ? { reviewDueHours: 24 }
+              : undefined,
+        actionAt: effectiveEmergencyDateTimeForDisposition(),
+        idempotencyKey: `disposition:${visitId}:${actionType}`,
+      });
+      setNextActionCompleted(true);
+      toast.success(
+        actionType === "discharge"
+          ? "Patient discharged — disposition saved"
+          : actionType === "refer"
+            ? "Referral disposition saved"
+            : actionType === "observe"
+              ? "Observation disposition saved"
+              : "Admission disposition saved",
+      );
+    } catch {
+      toast.error("Failed to save disposition. No success was recorded.");
+    }
+  }
+
+  function effectiveEmergencyDateTimeForDisposition() {
+    return emergencyTimeOverride
+      ? `${format(emergencyDateTime, "yyyy-MM-dd")}T${emergencyTimeOverride}:00`
+      : emergencyDateTime.toISOString();
   }
 
   function handleClear() {
@@ -1310,7 +1474,7 @@ export default function EmergencyPrescription() {
                       patient: selectedPatient,
                       age,
                       doctor: currentDoctor,
-                      emergencyDateTime,
+                      emergencyDateTime: effectiveEmergencyDateTime,
                       cc,
                       hpi,
                       pmh,
@@ -1534,9 +1698,9 @@ export default function EmergencyPrescription() {
               )}
               <div className="flex items-center gap-1 text-xs opacity-80">
                 <Calendar className="w-3 h-3" />
-                <span>{format(emergencyDateTime, "dd MMM yyyy")}</span>
+                <span>{format(effectiveEmergencyDateTime, "dd MMM yyyy")}</span>
                 <Clock className="w-3 h-3 ml-1" />
-                <span>{format(emergencyDateTime, "HH:mm")}</span>
+                <span>{format(effectiveEmergencyDateTime, "HH:mm")}</span>
                 {/* Editable time override */}
                 <input
                   type="time"
@@ -1620,12 +1784,11 @@ export default function EmergencyPrescription() {
                         toast.error("Justification required.");
                         return;
                       }
-                      appendAuditLog({
-                        timestamp: new Date().toISOString(),
-                        userRole: currentDoctor?.role ?? "staff",
-                        userName: currentDoctor?.name ?? "Unknown",
-                        action: "EMERGENCY_ALLERGY_OVERRIDE",
-                        target: `patient:${String(selectedPatient?.id ?? "emergency")} drug:${allergyAlert?.drugName ?? ""} allergen:${allergyAlert?.allergen ?? ""} justification:${overrideJust.trim()}`,
+                      setAllergyOverrideRecord({
+                        drugName: allergyAlert?.drugName ?? "",
+                        allergen: allergyAlert?.allergen ?? "",
+                        warning: `Prescribed drug matches patient allergy: ${allergyAlert?.allergen ?? ""}`,
+                        justification: overrideJust.trim(),
                       });
                       setAllergyAlert(null);
                       setShowOverride(false);
@@ -3082,12 +3245,10 @@ export default function EmergencyPrescription() {
                 <Button
                   size="sm"
                   className="mt-2 bg-purple-600 hover:bg-purple-700 text-white gap-1.5 text-xs h-7"
-                  onClick={() => {
-                    window.location.href = "/BedManagement";
-                  }}
+                  onClick={() => saveDisposition("admit")}
                   data-ocid="emergency_rx.next_action.admit_button"
                 >
-                  Open Bed Management →
+                  Save Admission Disposition
                 </Button>
               </div>
             )}
@@ -3138,10 +3299,7 @@ export default function EmergencyPrescription() {
                 <Button
                   size="sm"
                   className="bg-orange-500 hover:bg-orange-600 text-white gap-1.5 text-xs h-7"
-                  onClick={() => {
-                    setNextActionCompleted(true);
-                    toast.success("Referral recorded");
-                  }}
+                  onClick={() => saveDisposition("refer")}
                   data-ocid="emergency_rx.refer.save_button"
                 >
                   Save Referral
@@ -3164,10 +3322,7 @@ export default function EmergencyPrescription() {
                 <Button
                   size="sm"
                   className="bg-green-600 hover:bg-green-700 text-white gap-1.5 text-xs h-7"
-                  onClick={() => {
-                    setNextActionCompleted(true);
-                    toast.success("Patient discharged — visit marked closed");
-                  }}
+                  onClick={() => saveDisposition("discharge")}
                   data-ocid="emergency_rx.discharge.save_button"
                 >
                   Mark Discharged
@@ -3187,12 +3342,7 @@ export default function EmergencyPrescription() {
                 <Button
                   size="sm"
                   className="mt-2 bg-blue-600 hover:bg-blue-700 text-white gap-1.5 text-xs h-7"
-                  onClick={() => {
-                    setNextActionCompleted(true);
-                    toast.success(
-                      "Observation noted — 24h review reminder set",
-                    );
-                  }}
+                  onClick={() => saveDisposition("observe")}
                   data-ocid="emergency_rx.observe.save_button"
                 >
                   Confirm Observation

@@ -876,6 +876,7 @@ export default function VisitForm({
   // ─── Autosave state ───────────────────────────────────────────────────────
   const [autosavedAt, setAutosavedAt] = useState<Date | null>(null);
   const autosaveKeyRef = useRef<string>("");
+  const autosaveRestoredRef = useRef(false);
 
   const [showSurgicalQuestions, setShowSurgicalQuestions] = useState(false);
   const [showPersonalQuestions, setShowPersonalQuestions] = useState(false);
@@ -943,53 +944,59 @@ export default function VisitForm({
   // biome-ignore lint/correctness/useExhaustiveDependencies: mount-only effect
   useEffect(() => {
     const email = getDoctorEmail();
-    const id = patientId?.toString() || "new";
+    const id = `${patientId?.toString() || "new"}_${savedVisitId ?? "new"}`;
     autosaveKeyRef.current = `visitFormAutosave_${id}_${email}`;
+    autosaveRestoredRef.current = false;
 
     try {
       const raw = storage.getItem(autosaveKeyRef.current);
-      if (!raw) return;
-      const saved = JSON.parse(raw) as Record<string, unknown>;
-      if (saved.formData) setFormData(saved.formData as VisitFormData);
-      if (saved.visitType) setVisitType(saved.visitType as string);
-      if (saved.selectedComplaints)
-        setSelectedComplaints(saved.selectedComplaints as string[]);
-      if (saved.complaintAnswers)
-        setComplaintAnswers(saved.complaintAnswers as Record<string, string[]>);
-      if (saved.systemReviewAnswers)
-        setSystemReviewAnswers(
-          saved.systemReviewAnswers as Record<string, string[]>,
-        );
-      if (saved.medicalHistory)
-        setMedicalHistory(saved.medicalHistory as Record<string, string>);
-      if (saved.generalExamFindings)
-        setGeneralExamFindings(
-          saved.generalExamFindings as Record<string, string>,
-        );
-      if (saved.diagnosisStatus)
-        setDiagnosisStatus(saved.diagnosisStatus as "provisional" | "final");
-      if (saved.surgicalHistoryAnswers)
-        setSurgicalHistoryAnswers(saved.surgicalHistoryAnswers as string[]);
-      if (saved.personalHistoryAnswers)
-        setPersonalHistoryAnswers(saved.personalHistoryAnswers as string[]);
-      if (saved.familyHistoryAnswers)
-        setFamilyHistoryAnswers(saved.familyHistoryAnswers as string[]);
-      if (saved.allergyAnswers)
-        setAllergyAnswers(saved.allergyAnswers as string[]);
-      if (saved.epiSchedule)
-        setEpiSchedule(saved.epiSchedule as "yes" | "no" | "");
-      if (saved.autosavedAt)
-        setAutosavedAt(new Date(saved.autosavedAt as string));
+      if (raw) {
+        const saved = JSON.parse(raw) as Record<string, unknown>;
+        if (saved.formData) setFormData(saved.formData as VisitFormData);
+        if (saved.visitType) setVisitType(saved.visitType as string);
+        if (saved.selectedComplaints)
+          setSelectedComplaints(saved.selectedComplaints as string[]);
+        if (saved.complaintAnswers)
+          setComplaintAnswers(saved.complaintAnswers as Record<string, string[]>);
+        if (saved.systemReviewAnswers)
+          setSystemReviewAnswers(saved.systemReviewAnswers as Record<string, string[]>);
+        if (saved.medicalHistory)
+          setMedicalHistory(saved.medicalHistory as Record<string, string>);
+        if (saved.generalExamFindings)
+          setGeneralExamFindings(saved.generalExamFindings as Record<string, string>);
+        if (saved.diagnosisStatus)
+          setDiagnosisStatus(saved.diagnosisStatus as "provisional" | "final");
+        if (saved.surgicalHistoryAnswers)
+          setSurgicalHistoryAnswers(saved.surgicalHistoryAnswers as string[]);
+        if (saved.personalHistoryAnswers)
+          setPersonalHistoryAnswers(saved.personalHistoryAnswers as string[]);
+        if (saved.familyHistoryAnswers)
+          setFamilyHistoryAnswers(saved.familyHistoryAnswers as string[]);
+        if (saved.immunizationAnswers)
+          setImmunizationAnswers(saved.immunizationAnswers as string[]);
+        if (saved.allergyAnswers)
+          setAllergyAnswers(saved.allergyAnswers as string[]);
+        if (saved.obstetricAnswers)
+          setObstetricAnswers(saved.obstetricAnswers as string[]);
+        if (saved.gynaecologicalAnswers)
+          setGynaecologicalAnswers(saved.gynaecologicalAnswers as string[]);
+        if (saved.epiSchedule)
+          setEpiSchedule(saved.epiSchedule as "yes" | "no" | "");
+        if (saved.autosavedAt)
+          setAutosavedAt(new Date(saved.autosavedAt as string));
+      }
     } catch {
       // ignore restore errors
     }
+    autosaveRestoredRef.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [patientId, savedVisitId]);
 
-  // 60-second autosave
-  // biome-ignore lint/correctness/useExhaustiveDependencies: intentional stable interval with broad state snapshot
+  // Debounced autosave; a timeout is reset whenever the form changes.
   useEffect(() => {
-    const interval = setInterval(() => {
+    if (!autosaveKeyRef.current) return;
+    const timeout = window.setTimeout(() => {
+      if (!autosaveRestoredRef.current) return;
       if (!autosaveKeyRef.current) return;
       try {
         const snapshot = {
@@ -1004,7 +1011,10 @@ export default function VisitForm({
           surgicalHistoryAnswers,
           personalHistoryAnswers,
           familyHistoryAnswers,
+          immunizationAnswers,
           allergyAnswers,
+          obstetricAnswers,
+          gynaecologicalAnswers,
           epiSchedule,
           autosavedAt: new Date().toISOString(),
         };
@@ -1014,8 +1024,7 @@ export default function VisitForm({
         // ignore storage errors
       }
     }, 60_000);
-    return () => clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => window.clearTimeout(timeout);
   }, [
     formData,
     visitType,
@@ -1025,6 +1034,14 @@ export default function VisitForm({
     medicalHistory,
     generalExamFindings,
     diagnosisStatus,
+    surgicalHistoryAnswers,
+    personalHistoryAnswers,
+    familyHistoryAnswers,
+    immunizationAnswers,
+    allergyAnswers,
+    obstetricAnswers,
+    gynaecologicalAnswers,
+    epiSchedule,
   ]);
 
   // ─── Role / permissions ───────────────────────────────────────────────────

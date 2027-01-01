@@ -69,6 +69,7 @@ try {
     // Decode vital_signs JSON
     foreach ($visits as &$v) {
         $v['vital_signs'] = !empty($v['vital_signs']) ? json_decode($v['vital_signs'], true) : null;
+        $v['clinical_context'] = !empty($v['clinical_context']) ? json_decode((string) $v['clinical_context'], true) : null;
         $responsible = canonicalDoctorFields(
             $db,
             null,

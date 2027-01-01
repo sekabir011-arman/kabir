@@ -30,6 +30,28 @@ if (!is_array($input['medications']) || empty($input['medications'])) {
 
 try {
     $db = Database::getInstance();
+        $idempotencyKey = trim((string) ($input['idempotencyKey'] ?? $input['idempotency_key'] ?? ''));
+        if ($idempotencyKey !== '') {
+            $duplicate = $db->prepare('
+                SELECT pr.* FROM prescriptions pr
+                WHERE pr.idempotency_key=:key
+                  AND pr.patient_id=:patient_id
+                LIMIT 1
+            ');
+            $duplicate->execute([
+                ':key' => $idempotencyKey,
+                ':patient_id' => (int) $input['patientId'],
+            ]);
+            $existing = $duplicate->fetch();
+            if ($existing) {
+                successResponse([
+                    'id' => (int) $existing['id'],
+                    'status' => (string) $existing['status'],
+                    'duplicate' => true,
+                ], 'Existing prescription returned');
+                exit;
+            }
+        }
     if (isset($input['visitId']) && (int) $input['visitId'] > 0) {
         $visitStmt = $db->prepare('SELECT patient_id FROM visits WHERE id = :visit_id');
         $visitStmt->execute([':visit_id' => (int) $input['visitId']]);
@@ -109,13 +131,15 @@ try {
             patient_id, visit_id, appointment_id, admission_id, prescription_date,
             diagnosis, notes, advice, follow_up_date, clinical_notes,
             source_type, status, created_by, prescribed_by, draft_owner_user_id,
-            signed_by, signed_at, valid_until
+            signed_by, signed_at, valid_until, idempotency_key,
+            emergency_date_time, clinical_snapshot, allergy_warning, allergy_override
         )
         VALUES (
             :patient_id, :visit_id, :appointment_id, :admission_id, :prescription_date,
             :diagnosis, :notes, :advice, :follow_up_date, :clinical_notes,
             :source_type, :status, :created_by, :prescribed_by, :draft_owner_user_id,
-            :signed_by, :signed_at, :valid_until
+            :signed_by, :signed_at, :valid_until, :idempotency_key,
+            :emergency_date_time, :clinical_snapshot, :allergy_warning, :allergy_override
         )
     ');
     $rawPrescriptionDate = $input['prescriptionDate'] ?? date('Y-m-d');
@@ -153,6 +177,17 @@ try {
         ':signed_by' => $signedBy,
         ':signed_at' => $signedAt,
         ':valid_until' => $input['validUntil'] ?? null,
+        ':idempotency_key' => $idempotencyKey ?: null,
+        ':emergency_date_time' => $input['emergencyDateTime'] ?? null,
+        ':clinical_snapshot' => isset($input['clinicalSnapshot']) && is_array($input['clinicalSnapshot'])
+            ? json_encode($input['clinicalSnapshot'], JSON_UNESCAPED_UNICODE)
+            : null,
+        ':allergy_warning' => isset($input['allergyWarning']) && is_array($input['allergyWarning'])
+            ? json_encode($input['allergyWarning'], JSON_UNESCAPED_UNICODE)
+            : null,
+        ':allergy_override' => isset($input['allergyOverride']) && is_array($input['allergyOverride'])
+            ? json_encode($input['allergyOverride'], JSON_UNESCAPED_UNICODE)
+            : null,
     ]);
     
     $prescriptionId = (int)$db->lastInsertId();
@@ -178,7 +213,8 @@ try {
             infusion_rate, infusion_unit, sort_order,
             generic_name, strength, dose_unit, quantity, refill_count,
             timing_instructions, drug_name, is_controlled, dispensed_as,
-            substituted_brand, titration_json, prescription_type
+            substituted_brand, titration_json, prescription_type,
+            brand_name, controlled_justification
         ) VALUES (
             :prescription_id, :name, :dose, :frequency, :duration, :instructions,
             :drug_form, :route, :is_prn, :prn_condition,
@@ -186,7 +222,8 @@ try {
             :infusion_rate, :infusion_unit, :sort_order,
             :generic_name, :strength, :dose_unit, :quantity, :refill_count,
             :timing_instructions, :drug_name, :is_controlled, :dispensed_as,
-            :substituted_brand, :titration_json, :prescription_type
+            :substituted_brand, :titration_json, :prescription_type,
+            :brand_name, :controlled_justification
         )
     ');
     
@@ -199,6 +236,14 @@ try {
         $frequency = trim((string) ($med['frequency'] ?? ''));
         if ($dose === '' || $frequency === '') {
             throw new InvalidArgumentException('Medication dose and frequency are required');
+        }
+        $isControlled = (int) filter_var(
+            $med['isControlled'] ?? $med['is_controlled'] ?? false,
+            FILTER_VALIDATE_BOOLEAN
+        );
+        $controlledJustification = trim((string) ($med['controlledJustification'] ?? $med['controlled_justification'] ?? ''));
+        if ($isControlled && $controlledJustification === '') {
+            throw new InvalidArgumentException('Clinical justification is required for a controlled drug.');
         }
         $medStmt->execute([
             ':prescription_id' => $prescriptionId,
@@ -223,12 +268,14 @@ try {
             ':quantity' => $med['quantity'] ?? null,
             ':refill_count' => isset($med['refillCount']) ? (int) $med['refillCount'] : null,
             ':timing_instructions' => $med['timingInstructions'] ?? $med['timing_instructions'] ?? null,
-            ':drug_name' => $med['drugName'] ?? null,
-            ':is_controlled' => (int) filter_var($med['isControlled'] ?? false, FILTER_VALIDATE_BOOLEAN),
+            ':drug_name' => $med['drugName'] ?? $med['drug_name'] ?? $name,
+            ':is_controlled' => $isControlled,
             ':dispensed_as' => $med['dispensedAs'] ?? null,
             ':substituted_brand' => $med['substitutedBrand'] ?? null,
             ':titration_json' => isset($med['titration']) ? json_encode($med['titration'], JSON_UNESCAPED_UNICODE) : null,
             ':prescription_type' => $med['prescriptionType'] ?? $sourceType,
+            ':brand_name' => $med['brandName'] ?? $med['brand_name'] ?? null,
+            ':controlled_justification' => $med['controlledJustification'] ?? $med['controlled_justification'] ?? null,
         ]);
     }
     

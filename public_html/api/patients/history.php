@@ -6,7 +6,7 @@ handleCors();
 $user = requireAuth();
 $method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 
-$categories = ['medical_history','chronic_condition','allergy','surgical_history','family_history','medication_history','social_history','obstetric_history','other_history'];
+$categories = ['medical_history','chronic_condition','allergy','surgical_history','family_history','medication_history','social_history','obstetric_history','gynaecological_history','immunization_history','chief_complaint','hpi','examination','investigation','clinical_note','other_history'];
 $verificationStatuses = ['unknown','not_assessed','patient_reported','pending_review','reviewed','verified','inactive'];
 $activeStatuses = ['active','inactive','resolved','unknown','historical'];
 
@@ -127,6 +127,33 @@ try {
         $encounterId = (int)($input['encounter_id'] ?? 0) ?: null;
         $sourceKey = trim((string)($input['source_key'] ?? '')) ?: null;
         $db->beginTransaction();
+        $findExisting = $sourceKey !== null
+            ? $db->prepare('SELECT id FROM patient_medical_history WHERE patient_id=:patient_id AND source_key=:source_key LIMIT 1')
+            : null;
+        if ($findExisting) {
+            $findExisting->execute([':patient_id'=>$patientId, ':source_key'=>$sourceKey]);
+            $existingId = (int)$findExisting->fetchColumn();
+            if ($existingId > 0) {
+                $update = $db->prepare("UPDATE patient_medical_history
+                    SET title=:title, description=:description, source=:source,
+                        verification_status=:verification, status=:status, severity=:severity,
+                        reaction=:reaction, onset_date=:onset_date, recorded_date=:recorded_date,
+                        encounter_id=:encounter_id, relationship=:relationship,
+                        updated_at=NOW() WHERE id=:id");
+                $update->execute([
+                    ':title'=>sanitizeString($title), ':description'=>$description ? sanitizeString($description) : null,
+                    ':source'=>$source, ':verification'=>$verification, ':status'=>$status,
+                    ':severity'=>$severity ? sanitizeString($severity) : null,
+                    ':reaction'=>$reaction ? sanitizeString($reaction) : null, ':onset_date'=>$onsetDate,
+                    ':recorded_date'=>$recordedDate, ':encounter_id'=>$encounterId,
+                    ':relationship'=>$relationship ? sanitizeString($relationship) : null,
+                    ':id'=>$existingId,
+                ]);
+                logAudit((int)($user['id'] ?? 0), $patientId, 'medical_history_updated', 'medical_history', $existingId);
+                $db->commit();
+                successResponse(['id'=>$existingId, 'verification_status'=>$verification, 'deduplicated'=>true], 'Medical history saved');
+            }
+        }
         $stmt = $db->prepare("INSERT INTO patient_medical_history
             (patient_id, category, title, description, source, verification_status, status, severity, reaction,
              onset_date, recorded_date, encounter_id, relationship, recorded_by_user_id, source_key)

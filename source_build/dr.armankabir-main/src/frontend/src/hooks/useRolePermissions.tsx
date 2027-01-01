@@ -584,13 +584,16 @@ export function useRolePermissions(): RolePermissions {
 /**
  * Returns permissions for a specific role without needing auth context.
  */
-export function getPermissionsForRole(role: StaffRole): RolePermissions {
+export function getPermissionsForRole(role?: StaffRole | string | null): RolePermissions {
+  if (!role) return RESTRICTED_PERMISSIONS;
+  if (role === "super_admin") return ADMIN_PERMISSIONS;
   if (role === "admin") return ADMIN_PERMISSIONS;
   if (role === "patient") return PATIENT_PERMISSIONS;
-  return (
-    ROLE_PERMISSIONS[role as Exclude<StaffRole, "admin" | "patient">] ??
-    RESTRICTED_PERMISSIONS
-  );
+  if (role === "accountant" || role === "student") return RESTRICTED_PERMISSIONS;
+  if (role in ROLE_PERMISSIONS) {
+    return ROLE_PERMISSIONS[role as Exclude<StaffRole, "admin" | "patient">];
+  }
+  return RESTRICTED_PERMISSIONS;
 }
 
 /** True when the role is a consultant-type (alias to the types helper for component use) */

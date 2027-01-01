@@ -106,6 +106,7 @@ import {
   useGetEncountersByPatient,
   useGetObservationsByPatient,
   useGetPatient,
+  usePatientMedicalHistory,
   useGetPrescriptionsByPatient,
   useGetVisitsByPatient,
   useReassignConsultant,
@@ -119,6 +120,7 @@ import {
 } from "../lib/clinicalIntelligence";
 import type { Patient, Prescription, StaffRole, Visit } from "../types";
 import { storage } from "../lib/storageAdapter";
+import { post } from "../lib/apiClient";
 
 const RX_SKELETON_KEYS = ["rsk1", "rsk2", "rsk3"];
 // ── On-Duty Staff Card ──────────────────────────────────────────────────────────────
@@ -939,6 +941,10 @@ export default function PatientProfile() {
   const { data: observations = [] } = useGetObservationsByPatient(patientId);
   const { data: _encounters = [] } = useGetEncountersByPatient(patientId);
   const { data: _clinicalNotes = [] } = useGetClinicalNotesByPatient(patientId);
+  const { data: medicalHistoryData, isLoading: loadingMedicalHistory } =
+    usePatientMedicalHistory(patientId);
+  const medicalHistoryItems =
+    (medicalHistoryData as { items?: Array<Record<string, any>> } | undefined)?.items ?? [];
 
   useEffect(() => {
     if (!searchParams.prescriptionId) return;
@@ -1534,6 +1540,56 @@ export default function PatientProfile() {
               </div>
             </div>
           </div>
+          {activeTab === "history" && (
+            <section className="mb-4 space-y-4" data-ocid="patient_profile.history_tab">
+              <div className="rounded-xl border border-border bg-card p-5">
+                <h2 className="mb-4 flex items-center gap-2 text-base font-semibold text-gray-700">
+                  <FileText className="h-4 w-4 text-blue-600" />
+                  Complete Medical History
+                </h2>
+                {loadingMedicalHistory ? (
+                  <p className="text-sm text-muted-foreground">Loading history...</p>
+                ) : medicalHistoryItems.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No medical history recorded.</p>
+                ) : (
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {medicalHistoryItems.map((item) => (
+                      <div
+                        key={`${item.id}-${item.source_key ?? item.category}-${item.title}`}
+                        className="rounded-lg border border-gray-200 bg-white p-3"
+                        data-ocid="patient_profile.history_item"
+                      >
+                        <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-sm font-semibold text-gray-800">{item.title}</span>
+                          <Badge variant="outline" className="text-[10px] capitalize">
+                            {String(item.category).replaceAll("_", " ")}
+                          </Badge>
+                        </div>
+                        {item.description && (
+                          <p className="whitespace-pre-wrap text-xs text-gray-600">{item.description}</p>
+                        )}
+                        <p className="mt-2 text-[10px] text-muted-foreground">
+                          {item.recorded_date ? format(new Date(item.recorded_date), "dd MMM yyyy") : "Recorded"}
+                          {item.visit_id ? ` · Visit #${item.visit_id}` : item.encounter_id ? ` · Visit #${item.encounter_id}` : ""}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <HistoryFeaturesPanel
+                visits={visits}
+                patient={patient}
+                isDoctor={
+                  !isAdmin
+                    ? role === "consultant_doctor" ||
+                      role === "doctor" ||
+                      role === "medical_officer"
+                    : true
+                }
+              />
+            </section>
+          )}
           {/* CURRENT VITALS */}
           <div>
             <h2 className="text-base font-semibold text-gray-700 mb-3 flex items-center gap-2">
@@ -2648,7 +2704,16 @@ export default function PatientProfile() {
           forceVisitData={rxForceVisitData}
           onSubmit={(data) => {
             createRxMutation.mutate(data, {
-              onSuccess: () => {
+              onSuccess: async (result) => {
+                if (data.allergyOverride) {
+                  await post("/prescriptions/allergy-override.php", {
+                    prescriptionId: result.id,
+                    drugName: data.allergyOverride.drugName,
+                    allergen: data.allergyOverride.allergen,
+                    warning: data.allergyOverride.warning,
+                    justification: data.allergyOverride.justification,
+                  }).catch(() => toast.error("Prescription saved, but allergy override audit failed."));
+                }
                 toast.success("Prescription saved");
                 closeRxForm();
               },

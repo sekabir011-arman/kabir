@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import VisitForm from "../components/VisitForm";
 import UpgradedPrescriptionEMR from "../components/UpgradedPrescriptionEMR";
 import { useCreateVisit, useCreatePrescription, useGetPatient } from "../hooks/useQueries";
+import { post } from "../lib/apiClient";
 
 function getPatientIdFromUrl(): number | null {
   // Try path param /Visit/<id>
@@ -207,10 +208,21 @@ export default function VisitPage() {
               diagnosis: data.diagnosis,
               medications: data.medications,
               notes: data.notes,
+              allergyWarning: data.allergyWarning,
+              allergyOverride: data.allergyOverride,
               status: "draft",
               sourceType: "opd",
             }, {
-              onSuccess: () => {
+              onSuccess: async (result) => {
+                if (data.allergyOverride) {
+                  await post("/prescriptions/allergy-override.php", {
+                    prescriptionId: result.id,
+                    drugName: data.allergyOverride.drugName,
+                    allergen: data.allergyOverride.allergen,
+                    warning: data.allergyOverride.warning,
+                    justification: data.allergyOverride.justification,
+                  }).catch(() => toast.error("Draft saved, but allergy override audit failed."));
+                }
                 toast.success("Prescription draft saved");
                 setShowPrescription(false);
               },

@@ -15,7 +15,7 @@
 ### SQL consolidation
 
 - [initial_schema.sql](/workspaces/kabir/database/initial_schema.sql) is the canonical fresh-install schema.
-- [006_super_admin_canonical.sql](/workspaces/kabir/public_html/api/auth/006_super_admin_canonical.sql) is the additive upgrade for existing installations; it does not replace the canonical schema.
+- Standalone Super Admin migration SQL is not used; canonical definitions and seeds are in `database/initial_schema.sql`.
 - The canonical schema now defines 154 application tables, including demo markers, paid-video purchases/grants/progress, and public content/navigation tables.
 - 49 duplicate, rollback, reconciliation, lifecycle, and historical SQL files were removed from `public_html/api` and `database`.
 - Legacy migration runner endpoints now return canonical-schema compatibility responses instead of loading deleted SQL.
@@ -54,7 +54,7 @@ The repository-wide implementation was expanded beyond the initial session repai
 
 ### Canonical account reconciliation
 
-Added [006_super_admin_canonical.sql](/workspaces/kabir/public_html/api/auth/006_super_admin_canonical.sql). It is additive and does not delete account rows or arbitrary role assignments.
+The Super Admin lock and seed definitions are consolidated in `database/initial_schema.sql`.
 It creates the bootstrap lock table if absent, registers the public-content permission, removes only the three website-management grants from non-Super-Admin roles, grants those permissions to Super Admin, and links the lock only when exactly one active, approved Super Admin assignment exists. Conflicts remain unchanged for manual review.
 
 Added [super_admin_reconcile.php](/workspaces/kabir/scripts/super_admin_reconcile.php) with preview and apply modes. It:
@@ -173,7 +173,7 @@ The following must be performed with the real canonical account and a production
 Deploy:
 
 - changed PHP authentication, content helper, and reconciliation files;
-- `006_super_admin_canonical.sql`;
+- `database/initial_schema.sql`;
 - updated frontend build and directly related setup documentation;
 - `scripts/super_admin_reconcile.php`;
 - repaired Plus Jakarta Sans WOFF2 assets.

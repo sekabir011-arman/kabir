@@ -21,7 +21,14 @@ checkDoctorLinkInvariant(str_contains($request, 'email_verified_at'), 'A link re
 checkDoctorLinkInvariant(!str_contains($request, "@gmail.com"), 'A link request does not restrict email to Gmail.');
 checkDoctorLinkInvariant(str_contains($request, 'account_email'), 'A link request compares the private profile account email.');
 checkDoctorLinkInvariant(!str_contains($request, "\$input['gmail']"), 'A browser-supplied Gmail value is not used for identity.');
-checkDoctorLinkInvariant(str_contains($common, "['admin', 'super_admin']"), 'Only Administrator and Super Admin can manage links.');
+checkDoctorLinkInvariant(
+    str_contains($common, 'doctorProfileLinkAdmin'),
+    'Doctor profile link management has a dedicated canonical admin guard.'
+);
+checkDoctorLinkInvariant(
+    str_contains($common, 'requireSuperAdmin'),
+    'Doctor profile link management requires the canonical Super Admin.'
+);
 checkDoctorLinkInvariant(str_contains($action, "doctor_profile_link_unlinked"), 'Unlink actions are audited.');
 checkDoctorLinkInvariant(str_contains($common, 'decided_by_account_type'), 'Link history preserves admin-account attribution.');
 checkDoctorLinkInvariant(str_contains($adminList, 'doctorProfileLinkHistory'), 'Administrator list includes link history.');
